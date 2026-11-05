@@ -684,7 +684,9 @@ PlasmoidItem {
         hideOnWindowDeactivate: false
         // Never at no size: a window of 0 by 0 takes Plasma down.
         mainItem: Item { width: 1; height: 1 }
-        visible: root.panelKept && !root.leaving
+        // Also while a stack's fan is up out of its icon in the task manager: the pointer is
+        // in the fan, not in the panel, and a panel that dodges windows would slide away.
+        visible: (root.panelKept || root.stackShowing) && !root.leaving
     }
     // Is a program's pop-up up right now? (It stays a moment after the pointer leaves it.)
     function tipUp() {
@@ -1144,12 +1146,15 @@ PlasmoidItem {
                 for (var j = 0; j < list.length; j++) {
                     var c = list[j], url = "";
                     try { url = String(c.model.LauncherUrlWithoutIcon || c.model.LauncherUrl || ""); } catch (e) {}
-                    if (url.indexOf(name) >= 0) return c;
+                    if (url.indexOf(name) >= 0) { launcherHolder = s.id; return c; }
                 }
             } catch (e) {}
         }
         return null;
     }
+    // For the drawer that has that task manager: which one holds the icon, and is the fan up.
+    property string launcherHolder: ""
+    readonly property bool stackShowing: launcherOnly && popupWanted
     function launcherSpan(item) {
         var p = item.mapToItem(root, 0, 0);
         var from = vertical ? p.y : p.x;
@@ -3645,7 +3650,17 @@ PlasmoidItem {
     }
     // A pop-up of one of the widgets (menu, calendar, ...) counts as "still busy here".
     readonly property bool popupOpen: siblings.some(
-        s => hasPopupOpen(s.item.applet) || (s.tray !== null && s.tray.expanded))
+        s => hasPopupOpen(s.item.applet) || (s.tray !== null && s.tray.expanded)
+             || stackOpenFrom(s))
+    // A folder stack whose icon stands among the programs of this drawer, with its fan up:
+    // the pointer is in the fan, and this drawer stays, or the icon would go and the fan too.
+    function stackOpenFrom(s) {
+        if (s.plugin !== Plasmoid.pluginName) return false;
+        try {
+            var a = s.item.applet;
+            return a.stackShowing === true && taskManagers.some(t => t.id === a.launcherHolder);
+        } catch (e) { return false; }
+    }
 
     Timer {
         id: closeTimer
