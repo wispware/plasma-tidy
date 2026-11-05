@@ -20,9 +20,9 @@ PANEL = [{"id": 3, "type": "org.kde.plasma.kickoff", "index": 0},
          {"id": 5, "type": "org.kde.plasma.icontasks", "index": 1}]
 
 
-def page_for(**config):
+def page_for(stacks=None, widgets=PANEL, **config):
     drawer = {"id": 60, "panel": 2, "config": dict(DRAWER_DEFAULTS, **config), "shortcut": ""}
-    return DrawerPage(drawer, PANEL, 1)
+    return DrawerPage(drawer, widgets, 1, stacks=stacks)
 
 
 class NewStack(unittest.TestCase):
@@ -31,6 +31,8 @@ class NewStack(unittest.TestCase):
         self.assertEqual((config["content"], config["display"], config["popupStyle"],
                           config["targets"]), ("folder", "popup", "stack", []))
         self.assertEqual(config["folderUrl"], "file:///home/someone/Downloads")
+        # In the panel: the folder's own icon, as large as the panel's other icons.
+        self.assertEqual((config["icon"], config["iconLarge"]), ("folder", True))
         # Previews of pictures, documents and videos; not of text files or folders.
         kinds = {key for key, _, plugins in FOLDER_PREVIEWS
                  if set(plugins) & set(config["folderPreviews"])}
@@ -92,6 +94,25 @@ class SettingsPage(unittest.TestCase):
         self.assertFalse(page.stack_bend.isEnabled())
         page.folder_view.setCurrentIndex(page.folder_view.findData("auto"))
         self.assertTrue(page.stack_bend.isEnabled())
+
+    def test_a_stack_has_its_own_icons_to_choose_from(self):
+        keys = lambda page: [page.icon.itemData(i) for i in range(page.icon.count())]
+        self.assertEqual(keys(page_for(content="folder", folderUrl="file:///tmp/x"))[:2],
+                         ["folder", "pile"])
+        self.assertNotIn("pile", keys(page_for()))
+
+    def test_a_stack_can_go_into_another_drawer(self):
+        drawer_type = "io.github.wispware.plasmatidy.drawer"
+        widgets = PANEL + [{"id": 70, "type": drawer_type, "index": 2},
+                           {"id": 71, "type": drawer_type, "index": 3}]
+        page = page_for(stacks={70: "Downloads"}, widgets=widgets)
+        self.assertEqual(page.targets[70][0].text(), "Folder stack: Downloads")
+        self.assertNotIn(71, page.targets)       # a drawer of widgets: never inside another
+        page.targets[70][0].setChecked(True)
+        self.assertIn("70", page.values()["targets"])
+        # A drawer does not list itself (this page is drawer 60).
+        own = widgets + [{"id": 60, "type": drawer_type, "index": 4}]
+        self.assertNotIn(60, page_for(stacks={60: "Self", 70: "Downloads"}, widgets=own).targets)
 
     def test_the_order_is_named_after_the_sorting(self):
         page = page_for(content="folder", folderUrl="file:///tmp/x")

@@ -165,6 +165,8 @@ ACTIVE_PLACES = [("fixed", "On their pinned spot"), ("start", "All in front"),
 MOVE_STYLES = [("glide", "Gliding"), ("fade", "Fading over")]
 PANEL_CLICKS = [("left", "Left click"), ("middle", "Middle click"), ("ctrl", "Ctrl + click"),
                 ("shift", "Shift + click"), ("alt", "Alt + click")]
+# Only for a drawer that shows a folder: before the others.
+FOLDER_ICON_STYLES = [("folder", "The folder's own icon"), ("pile", "Its newest files, as a pile")]
 ICON_STYLES = [("arrow", "Arrow"), ("double", "Double arrow"), ("triangle", "Triangle"),
                ("dots", "Dots"), ("menu", "Menu lines"), ("handle", "Grip"),
                ("custom", "My own icon"), ("none", "No icon")]

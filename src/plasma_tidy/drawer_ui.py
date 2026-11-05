@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
                              QWidget)
 
 from .consts import (ACTIVE_PLACES, ANIMATIONS, APP_NAME, DISPLAYS, DISPLAY_POPUP, DRAWER_SKIP,
-                     FOLDER_ICON_SIZES, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
+                     FOLDER_ICON_SIZES, FOLDER_ICON_STYLES, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
                      MARK_OPEN, MOVE_STYLES, OPEN_CLICK, OPEN_HOVER, PANEL_CLICKS, PANEL_PLACES,
                      PLACE_AFTER, PLACE_BEFORE, PLACE_MANUAL, POPUP_PLACES, POPUP_STYLES,
                      SCOPE_DRAWER, SCOPE_PANEL, STACK_BENDS, TASKS_ALL, TASKS_PINNED, TASK_PLUGINS,
@@ -24,11 +24,18 @@ from .plasma import app_icon, panel_widget_name, plasma_balloons
 from .widgets import install_drawer, new_drawer, new_folder_stack
 
 
+def stack_name(config):
+    """What a folder stack is called: its own name, or after its folder."""
+    path = (QUrl(config["folderUrl"]).toLocalFile() or config["folderUrl"]).rstrip("/")
+    return config["name"] or os.path.basename(path) or path
+
+
 class DrawerPage(QWidget):
     """The settings of one drawer, in three parts: what is in it, how it opens and closes,
     and what its arrow looks like."""
 
-    def __init__(self, drawer, widgets, number, on_label=None, fit=False, folders=None):
+    def __init__(self, drawer, widgets, number, on_label=None, fit=False, folders=None,
+                 stacks=None):
         super().__init__()
         self.drawer = drawer
         self.fit = fit            # its panel is as long as its contents
@@ -66,10 +73,14 @@ class DrawerPage(QWidget):
         form = QFormLayout(page)
         box = QGroupBox(tr("In this drawer"))
         box_layout = QVBoxLayout(box)
+        # Other drawers stay out of it, but a folder stack can go into a drawer.
+        stacks = {k: v for k, v in (stacks or {}).items() if k != drawer["id"]}
         for widget in widgets:
-            if widget["type"] in DRAWER_SKIP:
+            if widget["type"] in DRAWER_SKIP and widget["id"] not in stacks:
                 continue
-            check = QCheckBox(panel_widget_name(widget["type"], widget.get("url", "")))
+            check = QCheckBox(tr("Folder stack: {name}").format(name=stacks[widget["id"]])
+                              if widget["id"] in stacks
+                              else panel_widget_name(widget["type"], widget.get("url", "")))
             check.setChecked(str(widget["id"]) in config["targets"])
             check.toggled.connect(self.update_enabled)
             check.toggled.connect(self.relabel)
@@ -304,7 +315,7 @@ class DrawerPage(QWidget):
         form = QFormLayout(box)
         layout.addWidget(box)
         self.icon = QComboBox()
-        for key, label in ICON_STYLES:
+        for key, label in (FOLDER_ICON_STYLES if self.folder_mode else []) + ICON_STYLES:
             self.icon.addItem(tr(label), key)
         self.icon.setCurrentIndex(max(0, self.icon.findData(config["icon"])))
         self.icon.setToolTip(tr("Without an icon the spot stays clickable and lights up under "
@@ -869,12 +880,15 @@ class DrawerTab(QWidget):
         self.pages = []
         self.panels = self.plasma.panel_widgets()
         by_id = {panel["panel"]: panel for panel in self.panels}
-        for number, drawer in enumerate(self.plasma.drawers(), 1):
+        drawers = self.plasma.drawers()
+        stacks = {d["id"]: stack_name(d["config"]) for d in drawers
+                  if d["config"]["content"] == "folder"}
+        for number, drawer in enumerate(drawers, 1):
             panel = by_id.get(drawer["panel"])
             if not panel:
                 continue
             page = DrawerPage(drawer, panel["widgets"], number, self.relabel,
-                              fit=bool(panel.get("fit")), folders=self)
+                              fit=bool(panel.get("fit")), folders=self, stacks=stacks)
             # Which panel only matters when there is more than one.
             page.panel_name = (tr(PANEL_PLACES.get(panel["location"], "Panel"))
                                if len(self.panels) > 1 else "")

@@ -974,6 +974,14 @@ PlasmoidItem {
         }
     }
     onFolderModeChanged: { folderSetup(); listPopup.restart(); }
+    // A stack can sit in another drawer: when that one tucks it away, its files go too.
+    Connections {
+        target: root.folderMode ? root.container : null
+        function onVisibleChanged() {
+            if (!root.container.visible && !root.slim && !root.cfg.closed && !root.editing)
+                root.cfg.closed = true;
+        }
+    }
     onFolderCountChanged: listPopup.restart()
     onFolderLookChanged: listPopup.restart()
     property int folderVersion: 0      // goes up when a file's name, icon or place may have changed
@@ -1025,6 +1033,19 @@ PlasmoidItem {
         }
         keepPanel(cfg.keepPanel);
         if (!peeking) cfg.closed = true;
+    }
+    // The newest few files for the pile in the panel (see "pile" at the arrow).
+    readonly property var pileFiles: {
+        folderVersion;
+        var list = [];
+        for (var i = 0; i < Math.min(3, folderCount); i++) list.push({file: true, row: i});
+        return list;
+    }
+    // The folder's name, for the balloon over it in the panel.
+    readonly property string folderTitle: {
+        var url = String(cfg.folderUrl).replace(/\/+$/, "");
+        try { return decodeURIComponent(url.substring(url.lastIndexOf("/") + 1)) || url; }
+        catch (e) { return url; }
     }
     // Texts that Tidy gives in the language it speaks.
     readonly property var uiTexts: { try { return JSON.parse(cfg.uiTexts || "{}"); } catch (e) { return {}; } }
@@ -1489,6 +1510,9 @@ PlasmoidItem {
             // the other, bending away a little, each with its name beside it. It is drawn by
             // "fanRows" below; the grid of the other looks stays empty.
             readonly property bool fan: look === "stack"
+            // Becoming a fan while the pop-up is up (a folder's Automatic look, as files come or
+            // go): out it comes at once, as it would on opening.
+            onFanChanged: fanOpen = fan && popup.visible
             readonly property int fanIcon: root.folderMode ? root.fileIconSize : Kirigami.Units.iconSizes.large
             readonly property int fanStep: fanIcon + Math.round(Kirigami.Units.smallSpacing * 1.5)
             readonly property real fanCurve: 0.8                  // sideways: this times the place squared
@@ -3577,6 +3601,10 @@ PlasmoidItem {
         case "handle": return "drag-handle-symbolic";
         case "custom": return cfg.iconCustom;
         case "none": return "";
+        // A folder: its own icon (Downloads, Pictures and the like have their own).
+        case "folder": case "pile":
+            if (folderModel && folderModel.iconName) return folderModel.iconName;
+            return cfg.iconCustom || "folder";
         }
         return vertical ? (f ? "arrow-down" : "arrow-up") : (f ? "arrow-right" : "arrow-left");
     }
@@ -3599,8 +3627,8 @@ PlasmoidItem {
             readonly property string action: root.cfg.paused ? root.cfg.textPaused
                 : (root.cfg.closed ? root.cfg.textOpen : root.cfg.textClose)
             // With a name: the name, and below it what a click does.
-            mainText: root.cfg.name !== "" ? root.cfg.name : action
-            subText: root.cfg.name !== "" ? action : ""
+            mainText: root.cfg.name !== "" ? root.cfg.name : (root.folderMode ? root.folderTitle : action)
+            subText: (root.cfg.name !== "" || root.folderMode) ? action : ""
 
             Kirigami.Icon {
                 anchors.centerIn: parent
@@ -3608,9 +3636,35 @@ PlasmoidItem {
                 height: width
                 id: arrow
                 source: root.arrowIcon
-                visible: root.cfg.icon !== "none"
+                visible: root.cfg.icon !== "none" && !pile.shown
                 active: root.arrowHovered
                 opacity: root.cfg.paused ? 0.4 : 1
+            }
+            // A folder as a pile of its newest files, the newest on top, each a little turned,
+            // as a stack in a dock looks. An empty folder shows the folder's icon instead.
+            Item {
+                id: pile
+                readonly property bool shown: root.folderMode && root.cfg.icon === "pile" && root.pileFiles.length > 0
+                visible: shown
+                anchors.fill: arrow
+                opacity: arrow.opacity
+                Repeater {
+                    model: pile.shown ? root.pileFiles.slice().reverse() : []
+                    delegate: Kirigami.Icon {
+                        required property var modelData
+                        required property int index
+                        // Counted from the bottom of the pile: the last one is the newest.
+                        readonly property int fromTop: root.pileFiles.length - 1 - index
+                        readonly property real step: arrow.width * 0.09
+                        width: arrow.width * 0.82
+                        height: width
+                        x: (arrow.width - width) / 2 + (fromTop === 1 ? -step : (fromTop === 2 ? step : 0))
+                        y: (arrow.height - height) / 2 - fromTop * step * 0.6
+                        rotation: fromTop === 1 ? -8 : (fromTop === 2 ? 7 : 0)
+                        source: root.fileIcon(modelData, root.folderVersion)
+                        active: root.arrowHovered && fromTop === 0
+                    }
+                }
             }
             // Without an icon the spot only shows itself under the pointer.
             Rectangle {

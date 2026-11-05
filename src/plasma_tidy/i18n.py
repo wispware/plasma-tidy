@@ -686,6 +686,9 @@ TRANSLATIONS = {
             "het systeemvak. Uit: tegen het paneel aan, zoals Plasma het doet. Alleen bij een "
             "zwevend paneel zie je verschil. Werkt in een paneel waar een la in zit.",
         "Add a folder stack…": "Mappenstapel toevoegen…",
+        "Folder stack: {name}": "Mappenstapel: {name}",
+        "The folder's own icon": "Het eigen icoon van de map",
+        "Its newest files, as a pile": "De nieuwste bestanden, als stapeltje",
         "Shown as:": "Getoond als:",
         "Automatic: a fan, a grid when there are more": "Automatisch: een waaier, een raster als het er meer zijn",
         "A fan": "Een waaier",

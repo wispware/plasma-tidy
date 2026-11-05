@@ -71,7 +71,7 @@ def new_folder_stack(url, **more):
                for p in names]
     return dict(drawer_texts(), targets=[], content="folder", folderUrl=url,
                 folderPreviews=plugins, display=DISPLAY_POPUP, popupStyle="stack",
-                icon="custom", iconCustom=folder_icon(url), **more)
+                icon="folder", iconCustom=folder_icon(url), iconLarge=True, **more)
 
 
 def folder_icon(url):
