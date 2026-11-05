@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
                              QWidget)
 
 from .consts import (ACTIVE_PLACES, ANIMATIONS, APP_NAME, DISPLAYS, DISPLAY_POPUP, DRAWER_SKIP,
-                     FOLDER_ICON_SIZES, FOLDER_ICON_STYLES, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
+                     FOLDER_CLICKS, FOLDER_ICON_SIZES, FOLDER_ICON_STYLES, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
                      MARK_OPEN, MOVE_STYLES, OPEN_CLICK, OPEN_HOVER, PANEL_CLICKS, PANEL_PLACES,
                      PLACE_AFTER, PLACE_BEFORE, PLACE_MANUAL, POPUP_PLACES, POPUP_STYLES,
                      SCOPE_DRAWER, SCOPE_PANEL, STACK_BENDS, TASKS_ALL, TASKS_PINNED, TASK_PLUGINS,
@@ -530,6 +530,27 @@ class DrawerPage(QWidget):
         self.folder_hidden.setChecked(config["folderHidden"])
         form.addRow(self.folder_hidden)
 
+        self.folder_click = QComboBox()
+        self.folder_middle = QComboBox()
+        for key, label in FOLDER_CLICKS:
+            self.folder_middle.addItem(tr(label), key)
+            if key in ("open", "show"):
+                self.folder_click.addItem(tr(label), key)
+        self.folder_click.setCurrentIndex(max(0, self.folder_click.findData(config["folderClick"])))
+        self.folder_middle.setCurrentIndex(max(0, self.folder_middle.findData(config["folderMiddle"])))
+        form.addRow(tr("A click on a file:"), self.folder_click)
+        form.addRow(tr("A middle click:"), self.folder_middle)
+        self.folder_menu = QCheckBox(tr("A right-click gives the file manager's menu"))
+        self.folder_menu.setChecked(config["folderMenu"])
+        self.folder_menu.setToolTip(tr("Open with, copy, rename, to the trash, properties and "
+                                       "more, as in Dolphin."))
+        form.addRow(self.folder_menu)
+        self.folder_drag = QCheckBox(tr("Files can be dragged out"))
+        self.folder_drag.setChecked(config["folderDrag"])
+        self.folder_drag.setToolTip(tr("To the desktop, into a folder or onto a program, as from "
+                                       "the file manager."))
+        form.addRow(self.folder_drag)
+
         kinds = QWidget()
         grid = QGridLayout(kinds)
         grid.setContentsMargins(0, 0, 0, 0)
@@ -607,7 +628,11 @@ class DrawerPage(QWidget):
                 "folderMax": self.folder_max.value(),
                 "folderColumns": self.folder_columns.value(),
                 "folderIconSize": self.folder_icon_size.currentData(),
-                "folderOpenItem": self.folder_open_item.isChecked()}
+                "folderOpenItem": self.folder_open_item.isChecked(),
+                "folderClick": self.folder_click.currentData(),
+                "folderMiddle": self.folder_middle.currentData(),
+                "folderMenu": self.folder_menu.isChecked(),
+                "folderDrag": self.folder_drag.isChecked()}
 
     def auto_name(self):
         """What the drawer is called without a name of its own: after its contents."""

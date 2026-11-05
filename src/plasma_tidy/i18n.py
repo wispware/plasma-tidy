@@ -686,6 +686,25 @@ TRANSLATIONS = {
             "het systeemvak. Uit: tegen het paneel aan, zoals Plasma het doet. Alleen bij een "
             "zwevend paneel zie je verschil. Werkt in een paneel waar een la in zit.",
         "Add a folder stack…": "Mappenstapel toevoegen…",
+        "A click on a file:": "Een klik op een bestand:",
+        "A middle click:": "Een middelklik:",
+        "Opens it": "Opent het",
+        "Shows it in the file manager": "Toont het in bestandsbeheer",
+        "Opens the folder": "Opent de map",
+        "Nothing": "Niets",
+        "A right-click gives the file manager's menu": "Een rechtsklik geeft het menu van bestandsbeheer",
+        "Open with, copy, rename, to the trash, properties and more, as in Dolphin.":
+            "Openen met, kopiëren, hernoemen, naar de prullenbak, eigenschappen en meer, zoals in Dolphin.",
+        "Files can be dragged out": "Bestanden kunnen eruit gesleept worden",
+        "To the desktop, into a folder or onto a program, as from the file manager.":
+            "Naar het bureaublad, in een map of op een programma, zoals vanuit bestandsbeheer.",
+        "A name is needed.": "Er is een naam nodig.",
+        "A name cannot hold a /.": "Een naam kan geen / bevatten.",
+        "There is already something called {name} in this folder.":
+            "Er staat al iets met de naam {name} in deze map.",
+        "Rename": "Hernoemen",
+        "New name:": "Nieuwe naam:",
+        "The file could not be renamed: {why}": "Het bestand kon niet hernoemd worden: {why}",
         "Folder stack: {name}": "Mappenstapel: {name}",
         "The folder's own icon": "Het eigen icoon van de map",
         "Its newest files, as a pile": "De nieuwste bestanden, als stapeltje",

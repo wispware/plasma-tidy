@@ -37,6 +37,10 @@
     <entry name="folderColumns" type="Int"><default>5</default></entry>
     <entry name="folderIconSize" type="Int"><default>0</default></entry>
     <entry name="folderOpenItem" type="Bool"><default>true</default></entry>
+    <entry name="folderClick" type="String"><default>open</default></entry>
+    <entry name="folderMiddle" type="String"><default>folder</default></entry>
+    <entry name="folderMenu" type="Bool"><default>true</default></entry>
+    <entry name="folderDrag" type="Bool"><default>true</default></entry>
     <entry name="fitPanel" type="Bool"><default>false</default></entry>
     <entry name="taskKeep" type="StringList"><default></default></entry>
     <entry name="taskList" type="String"><default></default></entry>

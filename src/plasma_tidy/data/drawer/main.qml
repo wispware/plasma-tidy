@@ -624,7 +624,7 @@ PlasmoidItem {
         try { return !!s.item.applet.dragSource; } catch (e) { return false; }
     })
     readonly property bool busyAbove: tipShowing || taskMenuOpen || menuOpen || panelKept || taskDragging
-                                      || popupMoving
+                                      || popupMoving || fileDragging
 
     // A program closed from its own pop-up (its close button): the pop-up goes with it, and
     // with the pointer above the panel nothing would hold the panel or the drawer any more.
@@ -916,13 +916,16 @@ PlasmoidItem {
     // only when wanted and only if it is there: without it the drawer stays as it is.
     readonly property bool folderMode: cfg.content === "folder"
     property var folderModel: null
+    property var folderAdapter: null    // how the model makes previews, and starts a drag
+    property bool fileDragging: false   // a file is being dragged out of the pop-up
+    property int menuRow: -1            // the file whose menu was opened last
     property int folderCount: 0
     property string folderState: ""   // for the look at itself: "ok", "missing", or an error
     // How the folder model knows the ways of sorting (the columns of KDE's file list).
     readonly property var folderSorts: ({name: 0, size: 1, modified: 2, type: 6})
     function folderSetup() {
         if (!folderMode || leaving) {
-            if (folderModel) { folderModel.destroy(); folderModel = null; }
+            if (folderModel) { folderModel.destroy(); folderModel = null; folderAdapter = null; }
             folderCount = 0;
             folderState = "";
             return;
@@ -949,6 +952,9 @@ PlasmoidItem {
             m.dataChanged.connect(() => root.folderVersion++);
             m.layoutChanged.connect(() => { root.folderVersion++; listPopup.restart(); });
             m.modelReset.connect(() => { root.folderVersion++; listPopup.restart(); });
+            m.draggingChanged.connect(() => { root.fileDragging = m.dragging; });
+            // "Rename" in the file manager's menu: Tidy asks for the new name.
+            m.requestRename.connect(() => root.askTidy("RenameFile", root.fileUrl(root.menuRow)));
             m.errorStringChanged.connect(() => {
                 if (m.errorString) root.folderState = String(m.errorString);
             });
@@ -964,6 +970,7 @@ PlasmoidItem {
                 a.adapterIconSize = Qt.binding(() => root.fileIconSize * 2);
                 a.adapterVisibleArea = Qt.rect(0, 0, 100000, 100000);
                 m.viewAdapter = a;
+                folderAdapter = a;
             } catch (e) {
                 console.warn("TIDYDRAWER no previews: " + e);
             }
@@ -1025,14 +1032,56 @@ PlasmoidItem {
     // A click on a file: it opens with the program it belongs to (a folder in the file
     // manager). The way to the folder opens the folder itself.
     function useFile(entry, button) {
+        // What a click does, by button: open the file, show it in the file manager, open
+        // the folder, or nothing. The way to the folder always opens the folder.
+        var how = entry.open ? "folder"
+            : (button === Qt.MiddleButton ? cfg.folderMiddle : cfg.folderClick);
+        if (how === "none") return;
         try {
-            if (entry.open) Qt.openUrlExternally(folderModel.resolvedUrl);
+            if (how === "folder") Qt.openUrlExternally(folderModel.resolvedUrl);
+            else if (how === "show") askTidy("ShowFile", fileUrl(entry.row));
             else folderModel.run(entry.row);
         } catch (e) {
             console.warn("TIDYDRAWER cannot open this file: " + e);
         }
         keepPanel(cfg.keepPanel);
         if (!peeking) cfg.closed = true;
+    }
+    function fileUrl(row) {
+        try { return String(folderModel.data(folderModel.index(row, 0), Qt.UserRole + 6)); }
+        catch (e) { return ""; }
+    }
+    function askTidy(what, url) {
+        if (!url || !tidyLink || !tidyLink.runs) return;
+        try { tidyLink.call(what, [url]); } catch (e) { console.warn("TIDYDRAWER cannot ask Tidy: " + e); }
+    }
+    // A right-click on a file: the file manager's own menu for it (open with, copy, rename,
+    // to the trash, properties...). On the way to the folder: the folder's menu (new, paste).
+    function fileMenu(entry, item) {
+        if (!folderModel || !cfg.folderMenu) return;
+        try {
+            folderModel.clearSelection();
+            if (!entry.open) {
+                folderModel.setSelected(entry.row);
+                menuRow = entry.row;
+            }
+            folderModel.openContextMenu(item, Qt.NoModifier);
+        } catch (e) {
+            console.warn("TIDYDRAWER no menu for this file: " + e);
+        }
+    }
+    // Dragging a file out: to the desktop, into a folder, onto a program. The folder model
+    // starts the drag, from the item that was pressed, which lives in the pop-up's window.
+    function dragFile(entry, item, at) {
+        if (!folderModel || !folderAdapter || entry.open || !cfg.folderDrag) return;
+        try {
+            folderModel.clearSelection();
+            folderModel.setSelected(entry.row);
+            folderAdapter.adapterView = item;
+            folderModel.dragSelected(Math.round(at.x), Math.round(at.y));
+        } catch (e) {
+            console.warn("TIDYDRAWER cannot drag this file: " + e);
+        }
     }
     // The newest few files for the pile in the panel (see "pile" at the arrow).
     readonly property var pileFiles: {
@@ -1784,8 +1833,18 @@ PlasmoidItem {
                         height: shelf.cellHeight
                         hoverEnabled: true
                         // Left: start it, or go to its window. Middle: a new window.
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                        onClicked: mouse => root.useTask(modelData, mouse.button)
+                        // A file: as set for the folder, and right: its menu.
+                        acceptedButtons: file ? (Qt.LeftButton | Qt.MiddleButton | Qt.RightButton)
+                                              : (Qt.LeftButton | Qt.MiddleButton)
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) root.fileMenu(modelData, cell);
+                            else root.useTask(modelData, mouse.button);
+                        }
+                        DragHandler {
+                            target: null
+                            enabled: cell.file && !cell.modelData.open && root.cfg.folderDrag
+                            onActiveChanged: if (active) root.dragFile(cell.modelData, cell, centroid.pressPosition)
+                        }
                         // Its name in a balloon, unless Plasma's balloons or the programs'
                         // pop-ups are switched off.
                         QQC2.ToolTip.visible: containsMouse && !shelf.moving && !shelf.named && name !== ""
@@ -1914,8 +1973,17 @@ PlasmoidItem {
                         width: shelf.fanIcon / 2 + reach
                         height: shelf.fanIcon
                         hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                        onClicked: mouse => root.useTask(row.modelData, mouse.button)
+                        acceptedButtons: row.file ? (Qt.LeftButton | Qt.MiddleButton | Qt.RightButton)
+                                                  : (Qt.LeftButton | Qt.MiddleButton)
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) root.fileMenu(row.modelData, rowArea);
+                            else root.useTask(row.modelData, mouse.button);
+                        }
+                        DragHandler {
+                            target: null
+                            enabled: row.file && !row.modelData.open && root.cfg.folderDrag
+                            onActiveChanged: if (active) root.dragFile(row.modelData, rowArea, centroid.pressPosition)
+                        }
                     }
                     Kirigami.Icon {
                         id: fanPicture

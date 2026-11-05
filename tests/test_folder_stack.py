@@ -10,7 +10,11 @@ from tests import SRC  # noqa: F401
 from PyQt6.QtCore import QStandardPaths
 from PyQt6.QtWidgets import QApplication
 
+import os
+import tempfile
+
 from plasma_tidy import widgets
+from plasma_tidy.files import new_name_problem
 from plasma_tidy.consts import DRAWER_DEFAULTS, FOLDER_PREVIEWS
 from plasma_tidy.drawer_ui import DrawerPage
 
@@ -114,12 +118,34 @@ class SettingsPage(unittest.TestCase):
         own = widgets + [{"id": 60, "type": drawer_type, "index": 4}]
         self.assertNotIn(60, page_for(stacks={60: "Self", 70: "Downloads"}, widgets=own).targets)
 
+    def test_clicks_menu_and_dragging_come_back_as_set(self):
+        page = page_for(content="folder", folderUrl="file:///tmp/x", folderClick="show",
+                        folderMiddle="none", folderMenu=False, folderDrag=False)
+        values = page.values()
+        self.assertEqual((values["folderClick"], values["folderMiddle"], values["folderMenu"],
+                          values["folderDrag"]), ("show", "none", False, False))
+        # A plain click always does something with the file: open it or show it.
+        self.assertEqual([page.folder_click.itemData(i) for i in range(page.folder_click.count())],
+                         ["open", "show"])
+
     def test_the_order_is_named_after_the_sorting(self):
         page = page_for(content="folder", folderUrl="file:///tmp/x")
         page.folder_sort.setCurrentIndex(page.folder_sort.findData("modified"))
         self.assertEqual(page.folder_order.itemText(0), "Newest")
         page.folder_sort.setCurrentIndex(page.folder_sort.findData("size"))
         self.assertEqual(page.folder_order.itemText(0), "Largest")
+
+
+class Renaming(unittest.TestCase):
+    def test_what_a_new_name_may_not_be(self):
+        with tempfile.TemporaryDirectory() as folder:
+            open(os.path.join(folder, "taken.txt"), "w").close()
+            self.assertEqual(new_name_problem(folder, "old.txt", "new.txt"), "")
+            self.assertEqual(new_name_problem(folder, "old.txt", "old.txt"), "")
+            self.assertNotEqual(new_name_problem(folder, "old.txt", ""), "")
+            self.assertNotEqual(new_name_problem(folder, "old.txt", ".."), "")
+            self.assertNotEqual(new_name_problem(folder, "old.txt", "a/b"), "")
+            self.assertIn("taken.txt", new_name_problem(folder, "old.txt", "taken.txt"))
 
 
 if __name__ == "__main__":

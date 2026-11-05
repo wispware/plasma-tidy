@@ -73,7 +73,8 @@ DRAWER_DEFAULTS = {"closed": False, "paused": False, "name": "", "targets": [],
                    "folderDesc": True, "folderDirsFirst": False, "folderHidden": False,
                    "folderPreviews": [], "folderView": "auto", "folderFanMax": 9,
                    "folderMax": 30, "folderColumns": 5, "folderIconSize": 0,
-                   "folderOpenItem": True,
+                   "folderOpenItem": True, "folderClick": "open", "folderMiddle": "folder",
+                   "folderMenu": True, "folderDrag": True,
                    "fitPanel": False,
                    "hoverDelay": 200, "autoClose": False, "closeDelay": 2000, "keepPanel": 0,
                    "closeScope": SCOPE_DRAWER, "closeOnPanelClick": False,
@@ -124,6 +125,8 @@ FOLDER_SORTS = [("modified", "Date modified"), ("name", "Name"), ("size", "Size"
                 ("type", "Type")]
 FOLDER_VIEWS = [("auto", "Automatic: a fan, a grid when there are more"), ("stack", "A fan"),
                 ("grid", "A grid"), ("list", "A list")]
+FOLDER_CLICKS = [("open", "Opens it"), ("show", "Shows it in the file manager"),
+                 ("folder", "Opens the folder"), ("none", "Nothing")]
 FOLDER_ICON_SIZES = [(0, "As the drawer's other icons"), (32, "Small"), (48, "Normal"),
                      (64, "Large"), (96, "Very large"), (128, "Huge")]
 FOLDER_PREVIEWS = [("pictures", "Pictures", ["imagethumbnail", "jpegthumbnail", "svgthumbnail",

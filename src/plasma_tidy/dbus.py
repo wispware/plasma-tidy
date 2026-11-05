@@ -8,6 +8,7 @@ from PyQt6.QtCore import QTimer, pyqtClassInfo, pyqtSignal, pyqtSlot
 from PyQt6.QtDBus import QDBusAbstractAdaptor
 
 from .consts import DBUS_NAME
+from .files import rename_file, show_file
 
 
 @pyqtClassInfo("D-Bus Interface", DBUS_NAME)
@@ -78,6 +79,16 @@ class DBusAdaptor(QDBusAbstractAdaptor):
     @pyqtSlot(str)
     def KWinCheck(self, found):
         self.autohide.on_check("kwin", "", found)
+
+    # For a drawer that shows a folder: a file shown in the file manager, a file renamed.
+    @pyqtSlot(str)
+    def ShowFile(self, url):
+        show_file(url)
+
+    @pyqtSlot(str)
+    def RenameFile(self, url):
+        # Later, so that the drawer is not kept waiting while the question is open.
+        QTimer.singleShot(0, lambda: rename_file(url))
 
     # For a program that keeps Tidy's settings along with a desktop (Modish): every choice as
     # one piece of JSON, what Export in the settings window writes, and the way back in.
