@@ -1660,7 +1660,14 @@ PlasmoidItem {
             // No more than the screen has room for above the panel.
             readonly property int fanCount: Math.max(0, Math.min(count,
                 Math.floor((Screen.height - root.barThick - Kirigami.Units.gridUnit * 3) / fanStep)))
-            readonly property real fanDrift: fanCurve * Math.max(0, fanCount - 1) * Math.max(0, fanCount - 1)
+            // How far sideways the fan goes at most. The bend grows with the square of the
+            // place, which for a long fan (a folder with many files) would take it far off to
+            // the side, its names tilted steeply: there the bend is capped, so a long fan stays
+            // a gentle curve. Up to some ten icons nothing changes.
+            readonly property real fanRef: Math.max(fanCount - 1, 3)
+            readonly property real fanSpread: Math.min(fanCurve * fanRef * fanRef, fanIcon * 1.6)
+            function fanShift(place) { return fanSpread * (place / fanRef) * (place / fanRef); }
+            readonly property real fanDrift: fanShift(Math.max(0, fanCount - 1))
             // Which way it bends: 1 to the right (or down), -1 the other way. Beside a panel at
             // the side it bends away from the panel; above or under a panel to where the names
             // have room, which placeAnchor() works out.
@@ -2010,7 +2017,7 @@ PlasmoidItem {
                                          || info.AppName || info.display || "") : "")
                     // Where its icon stands when out: one step further from the arrow each,
                     // and sideways by the curve. And where it comes from: the arrow itself.
-                    readonly property real homeX: shelf.fanBaseX + shelf.fanLean * shelf.fanCurve * index * index
+                    readonly property real homeX: shelf.fanBaseX + shelf.fanLean * shelf.fanShift(index)
                     readonly property real homeY: shelf.fanBaseY + (shelf.fanDown ? 1 : -1) * index * shelf.fanStep
                     readonly property real fromX: root.vertical
                         ? (shelf.fanLean > 0 ? -root.barThick / 2 : shelf.fanWidth + root.barThick / 2) : shelf.fanBaseX
@@ -2018,7 +2025,7 @@ PlasmoidItem {
                         : (shelf.fanDown ? -root.barThick / 2 : shelf.fanHeight + root.barThick / 2)
                     // It follows the slope of the curve where it stands.
                     readonly property real slope: (shelf.fanDown ? -1 : 1) * shelf.fanLean
-                        * Math.atan2(2 * shelf.fanCurve * index, shelf.fanStep) * 180 / Math.PI
+                        * Math.atan2(2 * shelf.fanSpread * index / (shelf.fanRef * shelf.fanRef), shelf.fanStep) * 180 / Math.PI
                     property real out: 0      // 0: in the arrow, 1: out
                     x: shelf.leadX + fromX + (homeX - fromX) * out
                     y: shelf.leadY + fromY + (homeY - fromY) * out
