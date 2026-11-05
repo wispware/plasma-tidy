@@ -72,6 +72,13 @@ PlasmoidItem {
         else connect();  // not found: Tidy hears that too (see check())
     }
     Timer { id: look; interval: 700; onTriggered: root.find() }
+    // Right after Plasma starts the desktop's icon view may come a moment after the desktop:
+    // look again once it is there, so that Tidy does not keep an old "missing".
+    Connections {
+        target: root.icons
+        ignoreUnknownSignals: true
+        function onViewChanged() { root.check(); }
+    }
     onParentChanged: look.restart()
     Component.onCompleted: look.restart()
 
