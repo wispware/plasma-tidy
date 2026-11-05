@@ -1,0 +1,90 @@
+# SPDX-FileCopyrightText: 2026 Ivar
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A drawer that shows a folder: how it starts, and what its settings page gives back."""
+
+import unittest
+from unittest import mock
+
+from tests import SRC  # noqa: F401
+
+from PyQt6.QtCore import QStandardPaths
+from PyQt6.QtWidgets import QApplication
+
+from plasma_tidy import widgets
+from plasma_tidy.consts import DRAWER_DEFAULTS, FOLDER_PREVIEWS
+from plasma_tidy.drawer_ui import DrawerPage
+
+app = QApplication.instance() or QApplication([])
+
+PANEL = [{"id": 3, "type": "org.kde.plasma.kickoff", "index": 0},
+         {"id": 5, "type": "org.kde.plasma.icontasks", "index": 1}]
+
+
+def page_for(**config):
+    drawer = {"id": 60, "panel": 2, "config": dict(DRAWER_DEFAULTS, **config), "shortcut": ""}
+    return DrawerPage(drawer, PANEL, 1)
+
+
+class NewStack(unittest.TestCase):
+    def test_a_new_stack_shows_the_folder_in_a_fan(self):
+        config = widgets.new_folder_stack("file:///home/someone/Downloads")
+        self.assertEqual((config["content"], config["display"], config["popupStyle"],
+                          config["targets"]), ("folder", "popup", "stack", []))
+        self.assertEqual(config["folderUrl"], "file:///home/someone/Downloads")
+        # Previews of pictures, documents and videos; not of text files or folders.
+        kinds = {key for key, _, plugins in FOLDER_PREVIEWS
+                 if set(plugins) & set(config["folderPreviews"])}
+        self.assertEqual(kinds, {"pictures", "documents", "videos"})
+        self.assertTrue(set(config) <= set(DRAWER_DEFAULTS) | {"tidyCommand", "textOpen",
+                        "textClose", "textSettings", "textPaused", "uiTexts"})
+
+    def test_known_folders_have_their_own_icon(self):
+        places = {QStandardPaths.StandardLocation.DownloadLocation: "/home/someone/Downloads"}
+        with mock.patch.object(widgets.QStandardPaths, "writableLocation",
+                               lambda place: places.get(place, "/nowhere")):
+            self.assertEqual(widgets.folder_icon("file:///home/someone/Downloads/"),
+                             "folder-downloads")
+            self.assertEqual(widgets.folder_icon("file:///home/someone/Elsewhere"), "folder")
+
+
+class SettingsPage(unittest.TestCase):
+    def test_a_widgets_drawer_keeps_its_folder_settings_untouched(self):
+        page = page_for()
+        values = page.values()
+        self.assertEqual(values["content"], "widgets")
+        self.assertEqual(values["folderUrl"], "")
+        self.assertTrue(page.display.isEnabled())
+
+    def test_the_folder_settings_come_back_as_set(self):
+        page = page_for(content="folder", folderUrl="file:///home/someone/Pictures",
+                        folderSort="name", folderDesc=False, folderPreviews=["ffmpegthumbs"])
+        self.assertEqual(page.label(), "Pictures")
+        self.assertFalse(page.display.isEnabled())
+        values = page.values()
+        self.assertEqual((values["folderUrl"], values["folderSort"], values["folderDesc"]),
+                         ("file:///home/someone/Pictures", "name", False))
+        self.assertEqual(values["folderPreviews"], ["ffmpegthumbs"])
+        # Changed in the window.
+        page.folder_path.setText("/tmp/Other")
+        page.folder_sort.setCurrentIndex(page.folder_sort.findData("modified"))
+        page.folder_order.setCurrentIndex(0)
+        page.folder_hidden.setChecked(True)
+        page.folder_previews["videos"][0].setChecked(False)
+        page.folder_previews["text"][0].setChecked(True)
+        values = page.values()
+        self.assertEqual(values["folderUrl"], "file:///tmp/Other")
+        self.assertEqual((values["folderSort"], values["folderDesc"], values["folderHidden"]),
+                         ("modified", True, True))
+        self.assertEqual(values["folderPreviews"], ["textthumbnail"])
+        self.assertEqual(page.label(), "Other")
+
+    def test_the_order_is_named_after_the_sorting(self):
+        page = page_for(content="folder", folderUrl="file:///tmp/x")
+        page.folder_sort.setCurrentIndex(page.folder_sort.findData("modified"))
+        self.assertEqual(page.folder_order.itemText(0), "Newest")
+        page.folder_sort.setCurrentIndex(page.folder_sort.findData("size"))
+        self.assertEqual(page.folder_order.itemText(0), "Largest")
+
+
+if __name__ == "__main__":
+    unittest.main()

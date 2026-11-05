@@ -27,7 +27,7 @@ COUNTED = ("rules", "profiles", "tray_rules")
 PRESENT = ("saved_state", "focus_state", "peek_panels", "tips_original", "tray_original",
            "launchers_backup", "suspended")
 # A drawer's own settings that hold something of your own.
-DRAWER_PRIVATE = ("name", "iconCustom", "taskKeep", "taskList")
+DRAWER_PRIVATE = ("name", "iconCustom", "taskKeep", "taskList", "folderUrl")
 
 
 def scrub(text, home=None, user=None, host=None):

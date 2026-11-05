@@ -6,7 +6,10 @@ import json
 import os
 import sys
 
-from .consts import (APP_ICON, APP_NAME, DRAWER_DEFAULTS, DRAWER_DIR, DRAWER_ID, DRAWER_PAGE_TEXTS,
+from PyQt6.QtCore import QStandardPaths, QUrl
+
+from .consts import (APP_ICON, APP_NAME, DISPLAY_POPUP, DRAWER_DEFAULTS, DRAWER_DIR, DRAWER_ID,
+                     DRAWER_PAGE_TEXTS, FOLDER_PREVIEWS, FOLDER_PREVIEWS_DEFAULT,
                      FADE_DIR, FADE_ID, ICON_DIR, LICENSE, SYSTEM_ICON, TASKS_PINNED, TRAY_ICON,
                      TRAY_ICON_HIDDEN, VERSION)
 from .i18n import tr
@@ -59,6 +62,32 @@ def new_drawer(targets, **more):
     drawer rather than made the widget's own default, so that drawers people have already
     keep doing what they did.)"""
     return dict(drawer_texts(), targets=targets, taskMode=TASKS_PINNED, **more)
+
+
+def new_folder_stack(url, **more):
+    """The settings a drawer starts with when it is to show a folder: a fan of its newest
+    files out of the folder's own icon, with previews of pictures, documents and videos."""
+    plugins = [p for key, _, names in FOLDER_PREVIEWS if key in FOLDER_PREVIEWS_DEFAULT
+               for p in names]
+    return dict(drawer_texts(), targets=[], content="folder", folderUrl=url,
+                folderPreviews=plugins, display=DISPLAY_POPUP, popupStyle="stack",
+                icon="custom", iconCustom=folder_icon(url), **more)
+
+
+def folder_icon(url):
+    """The icon of a folder by what it is: Downloads, Pictures and the like have their own."""
+    path = QUrl(url).toLocalFile().rstrip("/") or url
+    places = {QStandardPaths.StandardLocation.DownloadLocation: "folder-downloads",
+              QStandardPaths.StandardLocation.DocumentsLocation: "folder-documents",
+              QStandardPaths.StandardLocation.PicturesLocation: "folder-pictures",
+              QStandardPaths.StandardLocation.MusicLocation: "folder-music",
+              QStandardPaths.StandardLocation.MoviesLocation: "folder-videos",
+              QStandardPaths.StandardLocation.DesktopLocation: "user-desktop",
+              QStandardPaths.StandardLocation.HomeLocation: "user-home"}
+    for place, icon in places.items():
+        if QStandardPaths.writableLocation(place).rstrip("/") == path:
+            return icon
+    return "folder"
 
 
 def install_drawer():

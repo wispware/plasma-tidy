@@ -685,6 +685,40 @@ TRANSLATIONS = {
             "Aan: dezelfde afstand tot het paneel als het startmenu en de eigen pop-up van "
             "het systeemvak. Uit: tegen het paneel aan, zoals Plasma het doet. Alleen bij een "
             "zwevend paneel zie je verschil. Werkt in een paneel waar een la in zit.",
+        "Add a folder stack…": "Mappenstapel toevoegen…",
+        "A drawer that shows the files of a folder, newest first, as a stack in a dock does.":
+            "Een lade die de bestanden van een map toont, de nieuwste eerst, zoals een stapel in "
+            "een dock.",
+        "Shows:": "Toont:",
+        "The folder whose files the drawer shows. It keeps up with the folder by itself.":
+            "De map waarvan de lade de bestanden toont. Hij houdt de map vanzelf bij.",
+        "Sort by:": "Sorteren op:",
+        "First:": "Eerst:",
+        "The first file is the one nearest to the arrow.":
+            "Het eerste bestand staat het dichtst bij het pijltje.",
+        "Folders before files": "Mappen vóór bestanden",
+        "Show hidden files": "Verborgen bestanden tonen",
+        "Previews of:": "Voorbeelden van:",
+        "A small picture of what is in the file instead of the icon of its kind. They are made "
+        "the first time and kept, as Dolphin does.":
+            "Een plaatje van wat er in het bestand staat in plaats van het icoon van zijn soort. "
+            "Ze worden de eerste keer gemaakt en bewaard, zoals Dolphin dat doet.",
+        "Date modified": "Datum gewijzigd",
+        "Name": "Naam",
+        "Size": "Grootte",
+        "Type": "Soort",
+        "Newest": "Nieuwste",
+        "Oldest": "Oudste",
+        "Z to A": "Z tot A",
+        "A to Z": "A tot Z",
+        "Largest": "Grootste",
+        "Smallest": "Kleinste",
+        "Pictures": "Afbeeldingen",
+        "PDF and documents": "Pdf en documenten",
+        "Videos": "Video's",
+        "Text files": "Tekstbestanden",
+        "Folders": "Mappen",
+        "showing a folder in a drawer": "een map tonen in een lade",
         "Balloons float above the panel, like Plasma's own pop-ups":
             "Ballonnen zweven boven het paneel, net als Plasma's eigen pop-ups",
         "Only the preview of the window": "Alleen het voorbeeld van het venster",

@@ -5,7 +5,7 @@
 import json
 import os
 
-from PyQt6.QtCore import QSize, Qt, QUrl
+from PyQt6.QtCore import QSize, QStandardPaths, Qt, QUrl
 from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
                              QFrame, QGridLayout, QGroupBox, QHBoxLayout, QKeySequenceEdit,
@@ -14,14 +14,14 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
                              QWidget)
 
 from .consts import (ACTIVE_PLACES, ANIMATIONS, APP_NAME, DISPLAYS, DISPLAY_POPUP, DRAWER_SKIP,
-                     FOLDER_PLUGIN, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
+                     FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
                      MARK_OPEN, MOVE_STYLES, OPEN_CLICK, OPEN_HOVER, PANEL_CLICKS, PANEL_PLACES,
                      PLACE_AFTER, PLACE_BEFORE, PLACE_MANUAL, POPUP_PLACES, POPUP_STYLES,
                      SCOPE_DRAWER, SCOPE_PANEL, STACK_BENDS, TASKS_ALL, TASKS_PINNED, TASK_PLUGINS,
                      TASK_POPUPS, TRAY_ARROWS)
 from .i18n import tr
 from .plasma import app_icon, panel_widget_name, plasma_balloons
-from .widgets import install_drawer, new_drawer
+from .widgets import install_drawer, new_drawer, new_folder_stack
 
 
 class DrawerPage(QWidget):
@@ -37,6 +37,7 @@ class DrawerPage(QWidget):
         self.on_label = on_label  # called when the name to show for this drawer changes
         self.targets = {}
         config = drawer["config"]
+        self.folder_mode = config["content"] == "folder"   # shows a folder, not widgets
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
@@ -100,6 +101,7 @@ class DrawerPage(QWidget):
             line.addStretch()
             box_layout.addLayout(line)
         form.addRow(box)
+        self.in_drawer = box
 
         self.task_mode = QComboBox()
         self.task_mode.addItem(tr("Hide all programs, open ones too"), TASKS_ALL)
@@ -167,6 +169,12 @@ class DrawerPage(QWidget):
         # As tall as its list and no taller: what the page has to spare stays below it.
         self.programs_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         form.addRow(self.programs_box)
+        # A drawer that shows a folder has none of the above: the folder instead.
+        if self.folder_mode:
+            for row in (self.in_drawer, self.task_mode, self.active_place, self.move_style,
+                        self.programs_box):
+                form.setRowVisible(row, False)
+            form.insertRow(0, self.folder_box(config))
         parts.addTab(page, tr("Contents"))
 
         # --- opening and closing ---
@@ -476,8 +484,91 @@ class DrawerPage(QWidget):
         self.update_enabled()
         self.relabel()
 
+    def folder_box(self, config):
+        """The settings of a drawer that shows a folder: which one, and how."""
+        box = QGroupBox(tr("Folder"))
+        form = QFormLayout(box)
+        line = QHBoxLayout()
+        self.folder_path = QLineEdit(QUrl(config["folderUrl"]).toLocalFile() or config["folderUrl"])
+        self.folder_path.setToolTip(tr("The folder whose files the drawer shows. It keeps up "
+                                       "with the folder by itself."))
+        self.folder_path.textChanged.connect(self.relabel)
+        line.addWidget(self.folder_path, 1)
+        choose = QPushButton(QIcon.fromTheme("document-open-folder"), tr("Choose…"))
+        choose.clicked.connect(self.choose_folder)
+        line.addWidget(choose)
+        form.addRow(tr("Shows:"), line)
+
+        self.folder_sort = QComboBox()
+        for key, label in FOLDER_SORTS:
+            self.folder_sort.addItem(tr(label), key)
+        self.folder_sort.setCurrentIndex(max(0, self.folder_sort.findData(config["folderSort"])))
+        form.addRow(tr("Sort by:"), self.folder_sort)
+        self.folder_order = QComboBox()
+        self.folder_order.addItem("", True)
+        self.folder_order.addItem("", False)
+        self.folder_order.setCurrentIndex(0 if config["folderDesc"] else 1)
+        self.folder_order.setToolTip(tr("The first file is the one nearest to the arrow."))
+        form.addRow(tr("First:"), self.folder_order)
+        self.folder_sort.currentIndexChanged.connect(self.name_order)
+        self.name_order()
+        self.folder_dirs = QCheckBox(tr("Folders before files"))
+        self.folder_dirs.setChecked(config["folderDirsFirst"])
+        form.addRow(self.folder_dirs)
+        self.folder_hidden = QCheckBox(tr("Show hidden files"))
+        self.folder_hidden.setChecked(config["folderHidden"])
+        form.addRow(self.folder_hidden)
+
+        kinds = QWidget()
+        grid = QGridLayout(kinds)
+        grid.setContentsMargins(0, 0, 0, 0)
+        self.folder_previews = {}
+        chosen = set(config["folderPreviews"])
+        for index, (key, label, plugins) in enumerate(FOLDER_PREVIEWS):
+            check = QCheckBox(tr(label))
+            check.setChecked(bool(chosen & set(plugins)))
+            self.folder_previews[key] = (check, plugins)
+            grid.addWidget(check, index // 2, index % 2)
+        kinds.setToolTip(tr("A small picture of what is in the file instead of the icon of its "
+                            "kind. They are made the first time and kept, as Dolphin does."))
+        form.addRow(tr("Previews of:"), kinds)
+        return box
+
+    def name_order(self, *_):
+        """The order in words that fit the way of sorting."""
+        words = {"modified": ("Newest", "Oldest"), "name": ("Z to A", "A to Z"),
+                 "size": ("Largest", "Smallest"), "type": ("Z to A", "A to Z")}
+        high, low = words.get(self.folder_sort.currentData(), words["name"])
+        self.folder_order.setItemText(0, tr(high))
+        self.folder_order.setItemText(1, tr(low))
+
+    def choose_folder(self):
+        path = QFileDialog.getExistingDirectory(self, tr("Choose a folder for the drawer"),
+                                                self.folder_path.text() or os.path.expanduser("~"))
+        if path:
+            self.folder_path.setText(path)
+
+    def folder_values(self):
+        """The folder settings for the drawer, or what it has when it shows no folder."""
+        config = self.drawer["config"]
+        if not self.folder_mode:
+            return {k: config[k] for k in ("folderUrl", "folderSort", "folderDesc",
+                                           "folderDirsFirst", "folderHidden", "folderPreviews")}
+        path = self.folder_path.text().strip()
+        url = QUrl.fromLocalFile(os.path.expanduser(path)).toString() if path.startswith(("/", "~")) else path
+        return {"folderUrl": url,
+                "folderSort": self.folder_sort.currentData(),
+                "folderDesc": bool(self.folder_order.currentData()),
+                "folderDirsFirst": self.folder_dirs.isChecked(),
+                "folderHidden": self.folder_hidden.isChecked(),
+                "folderPreviews": [p for check, plugins in self.folder_previews.values()
+                                   if check.isChecked() for p in plugins]}
+
     def auto_name(self):
         """What the drawer is called without a name of its own: after its contents."""
+        if self.folder_mode and hasattr(self, "folder_path"):
+            path = self.folder_path.text().rstrip("/")
+            return os.path.basename(path) or path or tr("Drawer {n}").format(n=self.number)
         inside = [check.text() for check, _ in self.targets.values() if check.isChecked()]
         return ", ".join(inside) or tr("Drawer {n}").format(n=self.number)
 
@@ -496,6 +587,8 @@ class DrawerPage(QWidget):
         self.active_place.setEnabled(tasks)
         self.move_style.setEnabled(tasks and self.active_place.currentData() != "fixed")
         self.programs_box.setEnabled(tasks)
+        # A folder only shows in a pop-up: there is nothing of it to put in the panel.
+        self.display.setEnabled(not self.folder_mode)
         popup = self.display.currentData() == DISPLAY_POPUP
         self.popup_style.setEnabled(popup)
         # A fan comes out of the arrow, and has no background of its own.
@@ -533,7 +626,8 @@ class DrawerPage(QWidget):
             self.icon_custom.setText(name)
 
     def values(self):
-        return {"name": self.name.text().strip(),
+        return {**self.folder_values(), "content": self.drawer["config"]["content"],
+                "name": self.name.text().strip(),
                 "targets": [str(i) for i, (check, _) in self.targets.items()
                             if check.isChecked()],
                 "taskMode": self.task_mode.currentData(),
@@ -642,6 +736,11 @@ class DrawerTab(QWidget):
         self.add_button = QPushButton(QIcon.fromTheme("list-add"), tr("Add a drawer"))
         self.add_button.clicked.connect(self.add)
         row.addWidget(self.add_button)
+        self.stack_button = QPushButton(QIcon.fromTheme("folder-new"), tr("Add a folder stack…"))
+        self.stack_button.setToolTip(tr("A drawer that shows the files of a folder, newest first, "
+                                        "as a stack in a dock does."))
+        self.stack_button.clicked.connect(self.add_stack)
+        row.addWidget(self.stack_button)
         self.remove_button = QPushButton(QIcon.fromTheme("list-remove"), tr("Remove"))
         self.remove_button.clicked.connect(self.remove)
         row.addWidget(self.remove_button)
@@ -768,21 +867,44 @@ class DrawerTab(QWidget):
         if page in self.pages:
             self.selector.setItemText(self.pages.index(page), self.label(page))
 
-    def add(self):
+    def choose_panel(self, button):
+        """The panel a new drawer goes in: asked for when there are several. None: none."""
         if not self.panels:
             QMessageBox.warning(self, APP_NAME, tr("No panel found."))
+            return None
+        if len(self.panels) == 1:
+            return self.panels[0]
+        menu = QMenu(self)
+        for candidate in self.panels:
+            action = menu.addAction(tr(PANEL_PLACES.get(candidate["location"], "Panel")))
+            action.setData(candidate["panel"])
+        chosen = menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
+        if not chosen:
+            return None
+        return next(p for p in self.panels if p["panel"] == chosen.data())
+
+    def add_stack(self):
+        """A drawer that shows a folder: which folder is asked first."""
+        panel = self.choose_panel(self.stack_button)
+        if not panel:
             return
-        panel = self.panels[0]
-        if len(self.panels) > 1:
-            # Several panels: ask which one.
-            menu = QMenu(self)
-            for candidate in self.panels:
-                action = menu.addAction(tr(PANEL_PLACES.get(candidate["location"], "Panel")))
-                action.setData(candidate["panel"])
-            chosen = menu.exec(self.add_button.mapToGlobal(self.add_button.rect().bottomLeft()))
-            if not chosen:
-                return
-            panel = next(p for p in self.panels if p["panel"] == chosen.data())
+        start = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+        path = QFileDialog.getExistingDirectory(self, tr("Choose a folder for the drawer"),
+                                                start or os.path.expanduser("~"))
+        if not path:
+            return
+        self.apply()
+        install_drawer()
+        new_id = self.plasma.add_drawer(panel["panel"], new_folder_stack(
+            QUrl.fromLocalFile(path).toString()))
+        if new_id is None:
+            QMessageBox.warning(self, APP_NAME, tr("The drawer could not be added to the panel."))
+        self.rebuild(select=new_id)
+
+    def add(self):
+        panel = self.choose_panel(self.add_button)
+        if not panel:
+            return
         # A new drawer starts with the task manager in it. If another drawer has that
         # already, with the system tray; failing that, empty. Its arrow sits next to them.
         self.apply()

@@ -69,6 +69,9 @@ DRAWER_DEFAULTS = {"closed": False, "paused": False, "name": "", "targets": [],
                    "arrowSlimMark": True, "taskTips": True, "balloons": True,
                    "taskBare": False, "taskClose": True, "taskGap": False,
                    "tipGap": False,
+                   "content": "widgets", "folderUrl": "", "folderSort": "modified",
+                   "folderDesc": True, "folderDirsFirst": False, "folderHidden": False,
+                   "folderPreviews": [],
                    "fitPanel": False,
                    "hoverDelay": 200, "autoClose": False, "closeDelay": 2000, "keepPanel": 0,
                    "closeScope": SCOPE_DRAWER, "closeOnPanelClick": False,
@@ -113,6 +116,20 @@ PANEL_NAMES = {
     "org.kde.plasma.keyboardlayout": "Keyboard layout",
     "org.kde.plasma.weather": "Weather",
 }
+# A drawer that shows a folder: how its files are sorted, and the kinds of file it makes a
+# preview of, with the thumbnailers KDE has for them (others are left out without harm).
+FOLDER_SORTS = [("modified", "Date modified"), ("name", "Name"), ("size", "Size"),
+                ("type", "Type")]
+FOLDER_PREVIEWS = [("pictures", "Pictures", ["imagethumbnail", "jpegthumbnail", "svgthumbnail",
+                                             "rawthumbnail", "exrthumbnail", "kraorathumbnail",
+                                             "windowsimagethumbnail"]),
+                   ("documents", "PDF and documents", ["gsthumbnail", "opendocumentthumbnail",
+                                                       "ebookthumbnail", "djvuthumbnail",
+                                                       "comicbookthumbnail", "mobithumbnail"]),
+                   ("videos", "Videos", ["ffmpegthumbs"]),
+                   ("text", "Text files", ["textthumbnail"]),
+                   ("folders", "Folders", ["directorythumbnail"])]
+FOLDER_PREVIEWS_DEFAULT = ("pictures", "documents", "videos")
 ANIMATIONS = [("slide", "Slide"), ("grow", "Grow"), ("cascade", "One by one"), ("fade", "Fade")]
 DISPLAYS = [(DISPLAY_PANEL, "In the panel"), (DISPLAY_POPUP, "In a pop-up above the arrow")]
 TASK_POPUPS = [("preview", "With a preview of the window"),

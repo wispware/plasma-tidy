@@ -17,6 +17,7 @@ DRAWER_PARTS = {
     "popup": "only the preview in a program's pop-up",
     "gap": "pop-ups and balloons floating above the panel",
     "link": "knowing where another program (Modish) has moved a widget",
+    "folder": "showing a folder in a drawer",
 }
 HELPER_PARTS = {
     "icons": "the desktop helper",

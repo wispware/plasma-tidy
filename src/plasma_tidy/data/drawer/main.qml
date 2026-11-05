@@ -217,6 +217,8 @@ PlasmoidItem {
             menus: taskMenuOpen + "/" + menuOpen, dragging: taskDragging, panel: Screen.name + "/" + panelEdge, check: lastCheck, closing: closeTimer.running,
             slim: slim + "/room " + room + (container && !container.visible ? "/out of the panel" : "")
                 + "/shortcut " + hasShortcut,
+            folder: folderMode ? (folderState + "/" + folderCount + " items/" + cfg.folderSort
+                                  + (cfg.folderDesc ? " desc" : " asc")) : "no",
             tipTexts: cfg.debug === "on" ? tipFind().map(a => String(a.mainText)).filter(t => t !== "") : [],
             display: cfg.display, shelf: popupMode ? (popup.visible ? "open" : "closed") + "/" + popupItems.length
                 + "/" + Math.round(popup.width) + "x" + Math.round(popup.height)
@@ -325,6 +327,7 @@ PlasmoidItem {
         if (cfg.display === "popup" && !cfg.closed) cfg.closed = true;
         rescanSoon();
         linkTidy();
+        folderSetup();
     }
     Connections {
         target: root.container ? root.container.parent : null
@@ -887,7 +890,9 @@ PlasmoidItem {
             tray: !trays.length ? "unused" : has(trays.every(s => s.tray !== null)),
             popup: !cfg.taskBare ? "unused" : (trimSeen || "not yet seen"),
             gap: !gapWanted ? "unused" : (tipWindow ? "ok" : "not yet seen"),
-            link: (shiftedBy(container), linkOthers)
+            link: (shiftedBy(container), linkOthers),
+            folder: !folderMode ? "unused" : (folderState === "missing" ? "missing"
+                                               : (folderState === "ok" ? "ok" : "not yet seen"))
         };
         var text = JSON.stringify(found);
         if (text === lastCheck || !tidyLink || !tidyLink.runs) return;
@@ -897,9 +902,60 @@ PlasmoidItem {
     // Looked at a while after anything it depends on changed (the system tray, for one,
     // builds its inside late), and never on a clock.
     readonly property string checkKey: [container !== null, taskManagers.length, wholeTargets.length,
-        siblings.length, cfg.taskBare, gapWanted, tipWindow !== null, trimSeen, linkOthers].join("/")
+        siblings.length, cfg.taskBare, gapWanted, tipWindow !== null, trimSeen, linkOthers,
+        folderMode, folderState].join("/")
     onCheckKeyChanged: checkTimer.restart()
     Timer { id: checkTimer; interval: 6000; onTriggered: root.selfCheck() }
+
+    // --- a folder ----------------------------------------------------------------------
+    // A drawer can show the files of a folder instead of tucking widgets away: a stack, as
+    // in a dock. The files come from Plasma's own folder model, the one its Folder View
+    // widget uses: it reads the folder, keeps up with it, sorts, knows the icon of each kind
+    // of file and makes previews. It is not a public part of Plasma, so it is made here
+    // only when wanted and only if it is there: without it the drawer stays as it is.
+    readonly property bool folderMode: cfg.content === "folder"
+    property var folderModel: null
+    property int folderCount: 0
+    property string folderState: ""   // for the look at itself: "ok", "missing", or an error
+    // How the folder model knows the ways of sorting (the columns of KDE's file list).
+    readonly property var folderSorts: ({name: 0, size: 1, modified: 2, type: 6})
+    function folderSetup() {
+        if (!folderMode || leaving) {
+            if (folderModel) { folderModel.destroy(); folderModel = null; }
+            folderCount = 0;
+            folderState = "";
+            return;
+        }
+        if (folderModel) return;
+        try {
+            var m = Qt.createQmlObject("import org.kde.private.desktopcontainment.folder as Folder\n"
+                                       + "Folder.FolderModel {}", root, "folderModel");
+            m.applet = Plasmoid;
+            m.url = Qt.binding(() => String(root.cfg.folderUrl));
+            m.sortMode = Qt.binding(() => root.folderSorts[root.cfg.folderSort] ?? 2);
+            m.sortDesc = Qt.binding(() => root.cfg.folderDesc);
+            m.sortDirsFirst = Qt.binding(() => root.cfg.folderDirsFirst);
+            m.showHiddenFiles = Qt.binding(() => root.cfg.folderHidden);
+            // No kind of preview chosen: icons only (an empty list would mean KDE's own choice).
+            m.previewPlugins = Qt.binding(() => Array.from(root.cfg.folderPreviews));
+            m.previews = Qt.binding(() => Array.from(root.cfg.folderPreviews).length > 0);
+            var count = () => { try { root.folderCount = m.rowCount(); } catch (e) {} };
+            m.rowsInserted.connect(count);
+            m.rowsRemoved.connect(count);
+            m.modelReset.connect(count);
+            m.listingCompleted.connect(() => { count(); root.folderState = "ok"; });
+            m.errorStringChanged.connect(() => {
+                if (m.errorString) root.folderState = String(m.errorString);
+            });
+            folderModel = m;
+            folderState = "not yet seen";
+        } catch (e) {
+            folderModel = null;
+            folderState = "missing";
+            console.warn("TIDYDRAWER no folder model: " + e);
+        }
+    }
+    onFolderModeChanged: folderSetup()
 
     // --- the pop-up ---------------------------------------------------------------------
 
@@ -2872,6 +2928,7 @@ PlasmoidItem {
             if (manager) manager.release();
         }
         leaving = true;
+        folderSetup();
         tipListen(false);
         tipApply();
         trimTips();
