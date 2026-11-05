@@ -597,8 +597,9 @@ class DrawerPage(QWidget):
         self.folder_fan_max.setToolTip(tr("The most files the fan shows. With Automatic: more "
                                           "files than this, and they show as a grid."))
         form.addRow(tr("Fan up to:"), self.folder_fan_max)
-        self.folder_max = QSpinBox(minimum=1, maximum=500, value=config["folderMax"])
-        self.folder_max.setToolTip(tr("The most files the grid and the list show. The rest is a "
+        self.folder_max = QSpinBox(minimum=1, maximum=5000, value=config["folderMax"])
+        self.folder_max.setToolTip(tr("The most files the grid and the list show; they scroll when "
+                                      "there are more than the screen has room for. The rest is a "
                                       "click away, in the file manager."))
         form.addRow(tr("Grid and list up to:"), self.folder_max)
         self.folder_columns = QSpinBox(minimum=1, maximum=16, value=config["folderColumns"])

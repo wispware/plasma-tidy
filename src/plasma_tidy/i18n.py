@@ -736,9 +736,9 @@ TRANSLATIONS = {
             "Zoveel bestanden toont de waaier hooguit. Met Automatisch: zijn het er meer, dan "
             "worden ze een raster.",
         "Grid and list up to:": "Raster en lijst tot:",
-        "The most files the grid and the list show. The rest is a click away, in the file manager.":
-            "Zoveel bestanden tonen het raster en de lijst hooguit. De rest is een klik verder, "
-            "in het bestandsbeheer.",
+        "The most files the grid and the list show; they scroll when there are more than the screen has room for. The rest is a click away, in the file manager.":
+            "Zoveel bestanden tonen het raster en de lijst hooguit; ze scrollen als het er meer zijn "
+            "dan op het scherm past. De rest is een klik verder, in het bestandsbeheer.",
         "Columns of the grid:": "Kolommen van het raster:",
         "Icons:": "Iconen:",
         "As the drawer's other icons": "Zoals de andere iconen van de lade",

@@ -1638,7 +1638,7 @@ PlasmoidItem {
         backgroundHints: PlasmaCore.Dialog.NoBackground
         visible: false
         onVisibleChanged: {
-            if (!visible) { shelf.fanOpen = false; root.folderPath = ""; return; }
+            if (!visible) { shelf.fanOpen = false; root.folderPath = ""; programsView.contentY = 0; return; }
             if (shelf.fan) { appear.stop(); shelf.opacity = 1; shelf.shift = 0; shelf.fanOpen = true; }
             else appear.restart();
         }
@@ -1732,6 +1732,13 @@ PlasmoidItem {
             readonly property real programsWidth: fan ? fanWidth : (count > 0 ? columns * cellWidth : 0)
             readonly property real programsHeight: fan ? fanHeight
                 : (count > 0 ? Math.ceil(count / columns) * cellHeight : 0)
+            // Files in a grid or a list: no taller than the screen has room for above the
+            // panel; the rest scrolls.
+            readonly property real roomAbove: Screen.height - root.barThick - Kirigami.Units.gridUnit * 3
+                                              - widgetsHeight
+            readonly property bool scrolls: root.folderMode && !fan && !bare && programsHeight > roomAbove
+            readonly property real programsShown: scrolls
+                ? Math.max(cellHeight, Math.floor(roomAbove / cellHeight) * cellHeight) : programsHeight
             // With a background: the panel's own, so the pop-up looks like a piece of panel.
             // Without: only the icons, on whatever is behind them.
             // (Around a piece of panel only as much as leaves the icons their room.)
@@ -1753,10 +1760,12 @@ PlasmoidItem {
                 for (var id in all) total = stacked ? total + all[id].height : Math.max(total, all[id].height);
                 return total;
             }
-            readonly property real wantedWidth: (stacked ? Math.max(programsWidth, widgetsWidth)
-                                                         : programsWidth + widgetsWidth) + 2 * edge
-            readonly property real wantedHeight: (stacked ? programsHeight + widgetsHeight
-                                                          : Math.max(programsHeight, widgetsHeight)) + 2 * edge
+            // (Room for the scroll bar beside files that scroll.)
+            readonly property real scrollRoom: scrolls ? Kirigami.Units.smallSpacing * 3 : 0
+            readonly property real wantedWidth: (stacked ? Math.max(programsWidth + scrollRoom, widgetsWidth)
+                                                         : programsWidth + scrollRoom + widgetsWidth) + 2 * edge
+            readonly property real wantedHeight: (stacked ? programsShown + widgetsHeight
+                                                          : Math.max(programsShown, widgetsHeight)) + 2 * edge
             implicitWidth: safeWidth
             implicitHeight: safeHeight
             width: implicitWidth      // a first size; the window sets it from then on
@@ -1860,7 +1869,7 @@ PlasmoidItem {
             Grid {
                 id: widgets
                 x: shelf.leadX + shelf.edge + (shelf.stacked ? 0 : shelf.programsWidth)
-                y: shelf.leadY + shelf.edge + (shelf.stacked ? shelf.programsHeight : 0)
+                y: shelf.leadY + shelf.edge + (shelf.stacked ? shelf.programsShown : 0)
                 columns: shelf.stacked ? 1 : Math.max(1, root.wholeTargets.length)
                 Repeater {
                     model: root.wholeTargets
@@ -1913,93 +1922,121 @@ PlasmoidItem {
                 }
             }
 
-            Grid {
-                id: programs
+            // The icons. Files in a grid or a list scroll when there are more than the screen
+            // has room for, as a stack in a dock does; programs and the fan never need to.
+            // Not by dragging, which takes files out: with the wheel and the scroll bar.
+            Flickable {
+                id: programsView
                 x: shelf.leadX + shelf.edge
                 y: shelf.leadY + shelf.edge
-                columns: shelf.columns
-                Repeater {
-                    model: shelf.fan ? [] : (shelf.upwards ? root.popupItems.slice().reverse() : root.popupItems)
-                    delegate: MouseArea {
-                        id: cell
-                        required property var modelData
-                        // The icon in the task manager that this stands for, and what it tells.
-                        readonly property var info: {
-                            try { return modelData.item.model; } catch (e) { return null; }
-                        }
-                        readonly property bool lit: shelf.moving ? shelf.moving === modelData
-                                                                 : (containsMouse || shelf.edgeCell === cell)
-                        readonly property bool running: info ? info.IsLauncher !== true : false
-                        readonly property bool file: modelData.file === true
-                        readonly property string name: file ? root.fileName(modelData, root.folderVersion)
-                            : (info ? String((running ? info.display : info.AppName)
-                                             || info.AppName || info.display || "") : "")
-                        width: shelf.cellWidth
-                        height: shelf.cellHeight
-                        hoverEnabled: true
-                        // Left: start it, or go to its window. Middle: a new window.
-                        // A file: as set for the folder, and right: its menu.
-                        acceptedButtons: file ? (Qt.LeftButton | Qt.MiddleButton | Qt.RightButton)
-                                              : (Qt.LeftButton | Qt.MiddleButton)
-                        onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton) root.fileMenu(modelData, cell);
-                            else root.useTask(modelData, mouse.button);
-                        }
-                        DragHandler {
-                            target: null
-                            enabled: cell.file && !cell.modelData.open && !cell.modelData.back && root.cfg.folderDrag
-                            onActiveChanged: if (active) root.dragFile(cell.modelData, cell, centroid.pressPosition)
-                        }
-                        // Its name in a balloon, unless Plasma's balloons or the programs'
-                        // pop-ups are switched off.
-                        QQC2.ToolTip.visible: containsMouse && !shelf.moving && !shelf.named && name !== ""
-                                              && root.cfg.balloons && root.cfg.taskTips
-                                              && !root.cfg.taskBare
-                        QQC2.ToolTip.text: name
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                width: programs.width + shelf.scrollRoom
+                height: shelf.programsShown
+                contentWidth: programs.width
+                contentHeight: programs.height
+                clip: shelf.scrolls
+                interactive: false
+                QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                    policy: shelf.scrolls ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff
+                }
+                WheelHandler {
+                    enabled: shelf.scrolls
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => {
+                        var step = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * shelf.cellHeight;
+                        programsView.contentY = Math.max(0, Math.min(programsView.contentHeight - programsView.height,
+                                                                     programsView.contentY - step));
+                    }
+                }
+                Connections {
+                    target: root
+                    function onFolderPathChanged() { programsView.contentY = 0; }
+                }
+                Grid {
+                    id: programs
+                    columns: shelf.columns
+                    Repeater {
+                        model: shelf.fan ? [] : (shelf.upwards ? root.popupItems.slice().reverse() : root.popupItems)
+                        delegate: MouseArea {
+                            id: cell
+                            required property var modelData
+                            // The icon in the task manager that this stands for, and what it tells.
+                            readonly property var info: {
+                                try { return modelData.item.model; } catch (e) { return null; }
+                            }
+                            readonly property bool lit: shelf.moving ? shelf.moving === modelData
+                                                                     : (containsMouse || shelf.edgeCell === cell)
+                            readonly property bool running: info ? info.IsLauncher !== true : false
+                            readonly property bool file: modelData.file === true
+                            readonly property string name: file ? root.fileName(modelData, root.folderVersion)
+                                : (info ? String((running ? info.display : info.AppName)
+                                                 || info.AppName || info.display || "") : "")
+                            width: shelf.cellWidth
+                            height: shelf.cellHeight
+                            hoverEnabled: true
+                            // Left: start it, or go to its window. Middle: a new window.
+                            // A file: as set for the folder, and right: its menu.
+                            acceptedButtons: file ? (Qt.LeftButton | Qt.MiddleButton | Qt.RightButton)
+                                                  : (Qt.LeftButton | Qt.MiddleButton)
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton) root.fileMenu(modelData, cell);
+                                else root.useTask(modelData, mouse.button);
+                            }
+                            DragHandler {
+                                target: null
+                                enabled: cell.file && !cell.modelData.open && !cell.modelData.back && root.cfg.folderDrag
+                                onActiveChanged: if (active) root.dragFile(cell.modelData, cell, centroid.pressPosition)
+                            }
+                            // Its name in a balloon, unless Plasma's balloons or the programs'
+                            // pop-ups are switched off.
+                            QQC2.ToolTip.visible: containsMouse && !shelf.moving && !shelf.named && name !== ""
+                                                  && root.cfg.balloons && root.cfg.taskTips
+                                                  && !root.cfg.taskBare
+                            QQC2.ToolTip.text: name
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: 1
-                            radius: Kirigami.Units.smallSpacing
-                            color: Kirigami.Theme.highlightColor
-                            opacity: cell.lit ? 0.25 : 0
-                        }
-                        Kirigami.Icon {
-                            id: picture
-                            width: shelf.iconSize
-                            height: shelf.iconSize
-                            source: cell.file ? root.fileIcon(cell.modelData, root.folderVersion)
-                                              : (cell.info ? cell.info.decoration : "")
-                            active: cell.lit
-                            x: shelf.look === "list" ? shelf.pad : Math.round((parent.width - width) / 2)
-                            y: shelf.look === "row" ? Math.round((parent.height - height) / 2) : shelf.pad
-                        }
-                        // A program that is open: a small bar under its icon, as in the panel.
-                        Rectangle {
-                            visible: cell.running
-                            width: Math.round(picture.width * 0.4)
-                            height: 2
-                            radius: 1
-                            color: (cell.info && cell.info.IsDemandingAttention === true)
-                                ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.highlightColor
-                            anchors.horizontalCenter: picture.horizontalCenter
-                            y: Math.min(picture.y + picture.height + 1, cell.height - height)
-                        }
-                        Text {
-                            visible: shelf.named
-                            text: cell.name
-                            color: Kirigami.Theme.textColor
-                            font: Kirigami.Theme.defaultFont
-                            elide: Text.ElideRight
-                            wrapMode: shelf.nameLines > 1 ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
-                            maximumLineCount: shelf.nameLines
-                            horizontalAlignment: shelf.look === "grid" ? Text.AlignHCenter : Text.AlignLeft
-                            verticalAlignment: shelf.look === "grid" ? Text.AlignTop : Text.AlignVCenter
-                            x: shelf.look === "grid" ? shelf.pad : picture.x + picture.width + shelf.pad * 2
-                            y: shelf.look === "grid" ? picture.y + picture.height + shelf.pad * 2 : 0
-                            width: parent.width - x - shelf.pad
-                            height: shelf.look === "grid" ? Kirigami.Units.gridUnit * shelf.nameLines : parent.height
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                radius: Kirigami.Units.smallSpacing
+                                color: Kirigami.Theme.highlightColor
+                                opacity: cell.lit ? 0.25 : 0
+                            }
+                            Kirigami.Icon {
+                                id: picture
+                                width: shelf.iconSize
+                                height: shelf.iconSize
+                                source: cell.file ? root.fileIcon(cell.modelData, root.folderVersion)
+                                                  : (cell.info ? cell.info.decoration : "")
+                                active: cell.lit
+                                x: shelf.look === "list" ? shelf.pad : Math.round((parent.width - width) / 2)
+                                y: shelf.look === "row" ? Math.round((parent.height - height) / 2) : shelf.pad
+                            }
+                            // A program that is open: a small bar under its icon, as in the panel.
+                            Rectangle {
+                                visible: cell.running
+                                width: Math.round(picture.width * 0.4)
+                                height: 2
+                                radius: 1
+                                color: (cell.info && cell.info.IsDemandingAttention === true)
+                                    ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.highlightColor
+                                anchors.horizontalCenter: picture.horizontalCenter
+                                y: Math.min(picture.y + picture.height + 1, cell.height - height)
+                            }
+                            Text {
+                                visible: shelf.named
+                                text: cell.name
+                                color: Kirigami.Theme.textColor
+                                font: Kirigami.Theme.defaultFont
+                                elide: Text.ElideRight
+                                wrapMode: shelf.nameLines > 1 ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
+                                maximumLineCount: shelf.nameLines
+                                horizontalAlignment: shelf.look === "grid" ? Text.AlignHCenter : Text.AlignLeft
+                                verticalAlignment: shelf.look === "grid" ? Text.AlignTop : Text.AlignVCenter
+                                x: shelf.look === "grid" ? shelf.pad : picture.x + picture.width + shelf.pad * 2
+                                y: shelf.look === "grid" ? picture.y + picture.height + shelf.pad * 2 : 0
+                                width: parent.width - x - shelf.pad
+                                height: shelf.look === "grid" ? Kirigami.Units.gridUnit * shelf.nameLines : parent.height
+                            }
                         }
                     }
                 }

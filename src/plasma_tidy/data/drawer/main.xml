@@ -33,7 +33,7 @@
     <entry name="folderPreviews" type="StringList"><default></default></entry>
     <entry name="folderView" type="String"><default>auto</default></entry>
     <entry name="folderFanMax" type="Int"><default>9</default></entry>
-    <entry name="folderMax" type="Int"><default>30</default></entry>
+    <entry name="folderMax" type="Int"><default>500</default></entry>
     <entry name="folderColumns" type="Int"><default>5</default></entry>
     <entry name="folderIconSize" type="Int"><default>0</default></entry>
     <entry name="folderOpenItem" type="Bool"><default>true</default></entry>
