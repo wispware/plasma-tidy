@@ -34,6 +34,7 @@ class DBusAdaptor(QDBusAbstractAdaptor):
     def __init__(self, autohide):
         super().__init__(autohide)
         self.autohide = autohide
+        self.asking = False   # Tidy has a question open for a drawer (a file's new name)
 
     @pyqtSlot()
     def Show(self):
@@ -55,7 +56,7 @@ class DBusAdaptor(QDBusAbstractAdaptor):
     @pyqtSlot(bool)
     def PopupOpen(self, open_):
         self.autohide.popup_open = open_
-        self.MenuOpen.emit(open_)
+        self.MenuOpen.emit(open_ or self.asking)
 
     @pyqtSlot(str)
     def WindowGone(self, how):
@@ -95,7 +96,18 @@ class DBusAdaptor(QDBusAbstractAdaptor):
     @pyqtSlot(str)
     def RenameFile(self, url):
         # Later, so that the drawer is not kept waiting while the question is open.
-        QTimer.singleShot(0, lambda: rename_file(url))
+        QTimer.singleShot(0, lambda: self.ask_name(url))
+
+    def ask_name(self, url):
+        # While Tidy asks for the name, the drawers stay as they are with a menu open: the
+        # pointer goes to the question, out of the stack, and it is still being worked on.
+        self.asking = True
+        self.MenuOpen.emit(True)
+        try:
+            rename_file(url)
+        finally:
+            self.asking = False
+            self.MenuOpen.emit(bool(self.autohide.popup_open))
 
     # For a program that keeps Tidy's settings along with a desktop (Modish): every choice as
     # one piece of JSON, what Export in the settings window writes, and the way back in.

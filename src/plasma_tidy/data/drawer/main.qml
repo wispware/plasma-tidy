@@ -933,6 +933,12 @@ PlasmoidItem {
     // itself). Closing the pop-up comes back to the start, as a stack in a dock does.
     property string folderPath: ""
     readonly property bool folderInside: folderPath !== ""
+    // Going into a folder or back changes the pop-up's size, and the pointer may then be
+    // beside it without having left: as after opening, it closes on leaving only once the
+    // pointer has been in it again.
+    onFolderPathChanged: { popupVisited = false; revisit.restart(); }
+    // Once the pop-up has its new size: the pointer may well be in it already.
+    Timer { id: revisit; interval: 300; onTriggered: if (root.pointerHere) root.popupVisited = true }
     Connections {
         target: root.cfg
         function onFolderUrlChanged() { root.folderPath = ""; }
