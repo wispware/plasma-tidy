@@ -139,6 +139,30 @@ class SettingsPage(unittest.TestCase):
         self.assertEqual(page.folder_order.itemText(0), "Largest")
 
 
+class Placing(unittest.TestCase):
+    def test_a_stack_put_in_a_drawer_goes_to_stand_with_its_contents(self):
+        drawer_type = "io.github.wispware.plasmatidy.drawer"
+        widgets = PANEL + [{"id": 70, "type": drawer_type, "index": 2}]
+        page = page_for(stacks={70: "Downloads"}, widgets=widgets, targets=["5"])
+        page.targets[70][0].setChecked(True)
+        plasma = mock.Mock()
+        page.apply(plasma)
+        plasma.move_beside.assert_called_once_with(70, ["5"])
+        # Already in it: not moved again.
+        plasma.reset_mock()
+        page.apply(plasma)
+        plasma.move_beside.assert_not_called()
+
+    def test_alone_in_a_drawer_it_stands_by_the_arrow(self):
+        drawer_type = "io.github.wispware.plasmatidy.drawer"
+        widgets = PANEL + [{"id": 70, "type": drawer_type, "index": 2}]
+        page = page_for(stacks={70: "Downloads"}, widgets=widgets)
+        page.targets[70][0].setChecked(True)
+        plasma = mock.Mock()
+        page.apply(plasma)
+        plasma.move_beside.assert_called_once_with(70, ["60"])
+
+
 class Renaming(unittest.TestCase):
     def test_what_a_new_name_may_not_be(self):
         with tempfile.TemporaryDirectory() as folder:

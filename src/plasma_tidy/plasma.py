@@ -496,6 +496,23 @@ class Plasma:
                 if (want != me.index) me.index = want;
             });""")
 
+    def move_beside(self, widget_id, others):
+        """Move a widget in the panel to just after the last of `others` (widget ids), so
+        that it stands with them: a folder stack put in a drawer, next to what else is in it."""
+        if not others:
+            return
+        self.run("var id = %d, others = %s;" % (widget_id, json.dumps([str(i) for i in others])) + """
+            panels().forEach(function (p) {
+                var me = null, last = null;
+                p.widgets().forEach(function (w) {
+                    if (w.id == id) { me = w; return; }
+                    if (others.indexOf(String(w.id)) >= 0 && (!last || w.index > last.index)) last = w;
+                });
+                if (!me || !last) return;
+                var want = last.index + 1 - (me.index < last.index ? 1 : 0);
+                if (want != me.index) me.index = want;
+            });""")
+
     def set_drawer_shortcut(self, drawer_id, shortcut):
         """The drawer's own keyboard shortcut, e.g. "Meta+D"; empty for none."""
         self.run("var id = %d, s = %s;" % (drawer_id, json.dumps(shortcut)) + """

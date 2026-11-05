@@ -75,6 +75,7 @@ class DrawerPage(QWidget):
         box_layout = QVBoxLayout(box)
         # Other drawers stay out of it, but a folder stack can go into a drawer.
         stacks = {k: v for k, v in (stacks or {}).items() if k != drawer["id"]}
+        self.stacks = stacks
         for widget in widgets:
             if widget["type"] in DRAWER_SKIP and widget["id"] not in stacks:
                 continue
@@ -754,6 +755,15 @@ class DrawerPage(QWidget):
     def apply(self, plasma):
         config = self.drawer["config"]
         changed = {k: v for k, v in self.values().items() if v != config[k]}
+        if "targets" in changed:
+            # A folder stack that comes into this drawer goes to stand with what else is in
+            # it, wherever it was in the panel; with nothing else, next to the arrow.
+            stacks = {str(i) for i in self.stacks}
+            added = [t for t in changed["targets"] if t in stacks and t not in config["targets"]]
+            others = [t for t in changed["targets"] if t not in added] or [str(self.drawer["id"])]
+            for stack in added:
+                plasma.move_beside(int(stack), others)
+                others = others + [stack]
         if changed:
             plasma.set_drawer_config(self.drawer["id"], changed)
             config.update(changed)
