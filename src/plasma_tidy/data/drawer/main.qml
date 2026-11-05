@@ -639,8 +639,13 @@ PlasmoidItem {
     // So both stay a moment, to choose something else. An auto-hiding panel stays in view
     // while a window of its own is up: an empty one, that takes no clicks, holds it.
     property bool panelKept: false
+    // While the drawer is open, if so set, the panel does not slide away under it when the
+    // pointer leaves the panel. Plasma keeps a panel that hides by itself in view while one
+    // of its widgets says it needs attention: the drawer says so for as long as it is open.
     readonly property bool keepsPanelOpen: cfg.keepPanelOpen && !cfg.closed && !cfg.paused
-                                           && !editing && !slim
+                                           && !editing && !leaving
+    Plasmoid.status: keepsPanelOpen ? PlasmaCore.Types.RequiresAttentionStatus
+                                    : PlasmaCore.Types.ActiveStatus
     property double tipGoneAt: 0
     // The program and its pop-up go at about the same moment, in either order.
     onTipShowingChanged: {
@@ -686,10 +691,7 @@ PlasmoidItem {
         hideOnWindowDeactivate: false
         // Never at no size: a window of 0 by 0 takes Plasma down.
         mainItem: Item { width: 1; height: 1 }
-        // Also, if so set, for as long as the drawer is open: the panel does not slide away
-        // under it when the pointer leaves the panel. (Tidy does not count this window as a
-        // menu, or the drawer would never close.)
-        visible: (root.panelKept || root.keepsPanelOpen) && !root.leaving
+        visible: root.panelKept && !root.leaving
     }
     // Is a program's pop-up up right now? (It stays a moment after the pointer leaves it.)
     function tipUp() {
