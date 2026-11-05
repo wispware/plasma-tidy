@@ -1676,7 +1676,11 @@ PlasmoidItem {
             readonly property int fanLabelSide: root.vertical ? fanLean : -fanLean
             readonly property real fanWidth: fanCount > 0
                 ? fanLabel + fanLabelGap + fanIcon + fanDrift + pad * 2 + (root.vertical ? fanDockGap : 0) : 0
-            readonly property real fanHeight: fanCount > 0 ? fanCount * fanStep + (root.vertical ? 0 : fanDockGap) : 0
+            // At the far end the fan is turned the most, and a name beside it reaches past its
+            // row: room for that, or the window cuts it off.
+            readonly property real fanTilt: Math.atan2(2 * fanSpread * Math.max(0, fanCount - 1) / (fanRef * fanRef), fanStep)
+            readonly property real fanEndRoom: Math.ceil((fanLabel + fanIcon) / 2 * Math.sin(fanTilt)) + Kirigami.Units.smallSpacing
+            readonly property real fanHeight: fanCount > 0 ? fanCount * fanStep + fanEndRoom + (root.vertical ? 0 : fanDockGap) : 0
             // The middle of the icon nearest to the arrow, in the body of the pop-up.
             readonly property real fanBaseX: {
                 if (root.vertical) return fanLean > 0 ? fanDockGap + fanIcon / 2 : fanWidth - fanDockGap - fanIcon / 2;
