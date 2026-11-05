@@ -48,8 +48,9 @@ PlasmoidItem {
     // the arrow shows it. The programs of a task manager are drawn there by the drawer; any
     // other widget (the system tray, a clock) is itself moved into that window, so it works
     // exactly as it does in the panel.
+    // A drawer that shows a folder is always a pop-up: there is nothing of it in the panel.
     readonly property bool popupMode: cfg.display === "popup"
-                                      && (taskManagers.length > 0 || wholeTargets.length > 0)
+                                      && (folderMode || taskManagers.length > 0 || wholeTargets.length > 0)
     readonly property bool wantClosed: (popupMode || cfg.closed) && !editing && !leaving
                                        && !cfg.paused && !(peeking && !popupMode)
     // In a panel that sizes itself to its contents the panel jumps to its new size first;
@@ -944,18 +945,90 @@ PlasmoidItem {
             m.rowsRemoved.connect(count);
             m.modelReset.connect(count);
             m.listingCompleted.connect(() => { count(); root.folderState = "ok"; });
+            // A preview that is ready, a re-sort: what the pop-up shows is looked at again.
+            m.dataChanged.connect(() => root.folderVersion++);
+            m.layoutChanged.connect(() => { root.folderVersion++; listPopup.restart(); });
+            m.modelReset.connect(() => { root.folderVersion++; listPopup.restart(); });
             m.errorStringChanged.connect(() => {
                 if (m.errorString) root.folderState = String(m.errorString);
             });
             folderModel = m;
             folderState = "not yet seen";
+            // Previews are asked for through a view that the model knows. Without one it
+            // only has the icons of the kinds of file, which is fine too.
+            try {
+                var a = Qt.createQmlObject("import org.kde.private.desktopcontainment.folder as Folder\n"
+                                           + "Folder.ItemViewAdapter {}", m, "folderAdapter");
+                a.adapterView = root;
+                a.adapterModel = m;
+                a.adapterIconSize = Qt.binding(() => root.fileIconSize * 2);
+                a.adapterVisibleArea = Qt.rect(0, 0, 100000, 100000);
+                m.viewAdapter = a;
+            } catch (e) {
+                console.warn("TIDYDRAWER no previews: " + e);
+            }
         } catch (e) {
             folderModel = null;
             folderState = "missing";
             console.warn("TIDYDRAWER no folder model: " + e);
         }
     }
-    onFolderModeChanged: folderSetup()
+    onFolderModeChanged: { folderSetup(); listPopup.restart(); }
+    onFolderCountChanged: listPopup.restart()
+    onFolderLookChanged: listPopup.restart()
+    property int folderVersion: 0      // goes up when a file's name, icon or place may have changed
+    // How the pop-up shows the folder: "auto" is a fan for a few files and a grid for more.
+    readonly property string folderLook: cfg.folderView === "auto"
+        ? (folderCount <= cfg.folderFanMax ? "stack" : "grid") : cfg.folderView
+    // The size of the files' icons: the drawer's own (0), or one chosen for the folder.
+    readonly property int fileIconSize: cfg.folderIconSize > 0 ? cfg.folderIconSize : Kirigami.Units.iconSizes.large
+    // What the pop-up holds for a folder: its first files as far as the look has room for
+    // them, and at the far end a way to the whole folder ("N more" when not all fit).
+    function folderEntries() {
+        if (!folderModel) return [];
+        var max = Math.max(1, folderLook === "stack" ? cfg.folderFanMax : cfg.folderMax);
+        var shown = Math.min(folderCount, max), list = [];
+        for (var i = 0; i < shown; i++) {
+            var url = "";
+            try { url = String(folderModel.data(folderModel.index(i, 0), Qt.UserRole + 6)); } catch (e) {}
+            list.push({file: true, row: i, key: url});
+        }
+        if (cfg.folderOpenItem || folderCount === 0)
+            list.push({file: true, open: true, more: folderCount - shown, key: "open:" + (folderCount - shown)});
+        return list;
+    }
+    function fileName(entry, version) {
+        if (entry.open) {
+            if (folderCount === 0) return ui("The folder is empty. Open it");
+            // In a grid the name has little room: there it is short.
+            if (entry.more > 0)
+                return ui(folderLook === "grid" ? "{n} more" : "{n} more: open the folder")
+                    .replace("{n}", entry.more);
+            return ui("Open the folder");
+        }
+        try { return String(folderModel.data(folderModel.index(entry.row, 0), Qt.DisplayRole)); }
+        catch (e) { return ""; }
+    }
+    function fileIcon(entry, version) {
+        if (entry.open) return "document-open-folder";
+        try { return folderModel.data(folderModel.index(entry.row, 0), Qt.DecorationRole); }
+        catch (e) { return "unknown"; }
+    }
+    // A click on a file: it opens with the program it belongs to (a folder in the file
+    // manager). The way to the folder opens the folder itself.
+    function useFile(entry, button) {
+        try {
+            if (entry.open) Qt.openUrlExternally(folderModel.resolvedUrl);
+            else folderModel.run(entry.row);
+        } catch (e) {
+            console.warn("TIDYDRAWER cannot open this file: " + e);
+        }
+        keepPanel(cfg.keepPanel);
+        if (!peeking) cfg.closed = true;
+    }
+    // Texts that Tidy gives in the language it speaks.
+    readonly property var uiTexts: { try { return JSON.parse(cfg.uiTexts || "{}"); } catch (e) { return {}; } }
+    function ui(text) { return uiTexts[text] || text; }
 
     // --- the pop-up ---------------------------------------------------------------------
 
@@ -968,6 +1041,12 @@ PlasmoidItem {
             // Only a pop-up has use for it; in the panel nothing is made for these.
             // (By their number in the task manager: icons without width have no place to go by.)
             var along = t => (typeof t.index === "number") ? t.index : (root.vertical ? t.y : t.x);
+            if (root.folderMode) {
+                var files = root.popupMode ? root.folderEntries() : [];
+                var keys = l => l.map(e => e.key).join("\n");
+                if (keys(files) !== keys(root.popupItems)) root.popupItems = files;
+                return;
+            }
             var list = !root.popupMode ? [] : root.taskHiders
                 .filter(h => h.hider && h.hider.takesPart && h.item)
                 .sort((a, b) => along(a.item) - along(b.item));
@@ -1340,6 +1419,7 @@ PlasmoidItem {
     // Start a program from the pop-up, or go to its window: asked of the task manager whose
     // icon it is, so it does exactly what a click in the panel does.
     function useTask(entry, button) {
+        if (entry && entry.file) { useFile(entry, button); return; }
         try {
             var model = entry.applet.tasksModel, task = entry.item;
             var index = (typeof task.modelIndex === "function") ? task.modelIndex()
@@ -1358,7 +1438,7 @@ PlasmoidItem {
     property bool popupMoving: false
     function moveTask(entry, onto) {
         try {
-            if (!entry || !onto || entry === onto || entry.applet !== onto.applet) return false;
+            if (!entry || !onto || entry === onto || entry.file || entry.applet !== onto.applet) return false;
             var model = entry.applet.tasksModel;
             var from = entry.item.index, to = onto.item.index;
             if (Number(model.sortMode) !== 1 || from === to || from < 0 || to < 0) return false;
@@ -1401,7 +1481,7 @@ PlasmoidItem {
 
         mainItem: Item {
             id: shelf
-            readonly property string look: root.cfg.popupStyle
+            readonly property string look: root.folderMode ? root.folderLook : root.cfg.popupStyle
             readonly property int count: root.popupItems.length
             // A row or a column of icons, a grid with names, or a list with names.
             readonly property bool named: look === "grid" || look === "list" || fan
@@ -1409,7 +1489,7 @@ PlasmoidItem {
             // the other, bending away a little, each with its name beside it. It is drawn by
             // "fanRows" below; the grid of the other looks stays empty.
             readonly property bool fan: look === "stack"
-            readonly property int fanIcon: Kirigami.Units.iconSizes.large
+            readonly property int fanIcon: root.folderMode ? root.fileIconSize : Kirigami.Units.iconSizes.large
             readonly property int fanStep: fanIcon + Math.round(Kirigami.Units.smallSpacing * 1.5)
             readonly property real fanCurve: 0.8                  // sideways: this times the place squared
             // With the names beside the icons, or the icons alone.
@@ -1447,20 +1527,24 @@ PlasmoidItem {
             readonly property int fanCloseTime: 160
             readonly property int fanStagger: 22
             readonly property int columns: (look === "list" || look === "column" || fan) ? 1
-                : (look === "grid" ? Math.min(4, Math.max(1, count)) : Math.max(1, count))
+                : (look === "grid" ? Math.min(root.folderMode ? Math.max(1, root.cfg.folderColumns) : 4,
+                                              Math.max(1, count)) : Math.max(1, count))
             // A column stands on the panel: the first program is the one nearest to the arrow.
             readonly property bool upwards: look === "column" && Plasmoid.location === PlasmaCore.Types.BottomEdge
             // A row or a column without names is a piece of panel: as thick as the panel, with
             // icons as large as the panel's. With names there is more to read, and more room.
             readonly property bool bare: look === "row" || look === "column"
             readonly property int iconSize: bare ? root.panelIcon
-                : (look === "list" ? Kirigami.Units.iconSizes.medium : Kirigami.Units.iconSizes.large)
+                : (root.folderMode && root.cfg.folderIconSize > 0 ? root.cfg.folderIconSize
+                   : (look === "list" ? Kirigami.Units.iconSizes.medium : Kirigami.Units.iconSizes.large))
             readonly property int pad: Kirigami.Units.smallSpacing
             readonly property int across: Math.max(iconSize, Math.round(root.barThick) - 2 * edge)
-            readonly property int cellWidth: look === "list" ? Kirigami.Units.gridUnit * 12
-                : (look === "grid" ? Kirigami.Units.gridUnit * 5
+            readonly property int cellWidth: look === "list" ? Kirigami.Units.gridUnit * (root.folderMode ? 16 : 12)
+                : (look === "grid" ? Math.max(Kirigami.Units.gridUnit * 5, iconSize + pad * 6)
                    : (look === "column" ? across : iconSize + pad * 4))
-            readonly property int cellHeight: look === "grid" ? iconSize + pad * 5 + Kirigami.Units.gridUnit
+            // Files in a grid get two lines for their names, as in a file manager.
+            readonly property int nameLines: root.folderMode && look === "grid" ? 2 : 1
+            readonly property int cellHeight: look === "grid" ? iconSize + pad * 5 + Kirigami.Units.gridUnit * nameLines
                 : (look === "row" ? across : iconSize + pad * 3)
             // The programs, and next to (or under) them the widgets that were lifted in.
             readonly property bool stacked: look === "column" || look === "list" || fan
@@ -1568,6 +1652,7 @@ PlasmoidItem {
             DragHandler {
                 id: mover
                 target: null
+                enabled: !root.folderMode   // files do not change place
                 acceptedButtons: Qt.LeftButton
                 onActiveChanged: {
                     var cell = active ? shelf.cellUnder(centroid.pressPosition) : null;
@@ -1667,8 +1752,10 @@ PlasmoidItem {
                         readonly property bool lit: shelf.moving ? shelf.moving === modelData
                                                                  : (containsMouse || shelf.edgeCell === cell)
                         readonly property bool running: info ? info.IsLauncher !== true : false
-                        readonly property string name: info ? String((running ? info.display : info.AppName)
-                                                                     || info.AppName || info.display || "") : ""
+                        readonly property bool file: modelData.file === true
+                        readonly property string name: file ? root.fileName(modelData, root.folderVersion)
+                            : (info ? String((running ? info.display : info.AppName)
+                                             || info.AppName || info.display || "") : "")
                         width: shelf.cellWidth
                         height: shelf.cellHeight
                         hoverEnabled: true
@@ -1694,7 +1781,8 @@ PlasmoidItem {
                             id: picture
                             width: shelf.iconSize
                             height: shelf.iconSize
-                            source: cell.info ? cell.info.decoration : ""
+                            source: cell.file ? root.fileIcon(cell.modelData, root.folderVersion)
+                                              : (cell.info ? cell.info.decoration : "")
                             active: cell.lit
                             x: shelf.look === "list" ? shelf.pad : Math.round((parent.width - width) / 2)
                             y: shelf.look === "row" ? Math.round((parent.height - height) / 2) : shelf.pad
@@ -1716,13 +1804,14 @@ PlasmoidItem {
                             color: Kirigami.Theme.textColor
                             font: Kirigami.Theme.defaultFont
                             elide: Text.ElideRight
-                            maximumLineCount: 1
+                            wrapMode: shelf.nameLines > 1 ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
+                            maximumLineCount: shelf.nameLines
                             horizontalAlignment: shelf.look === "grid" ? Text.AlignHCenter : Text.AlignLeft
-                            verticalAlignment: Text.AlignVCenter
+                            verticalAlignment: shelf.look === "grid" ? Text.AlignTop : Text.AlignVCenter
                             x: shelf.look === "grid" ? shelf.pad : picture.x + picture.width + shelf.pad * 2
                             y: shelf.look === "grid" ? picture.y + picture.height + shelf.pad * 2 : 0
                             width: parent.width - x - shelf.pad
-                            height: shelf.look === "grid" ? Kirigami.Units.gridUnit : parent.height
+                            height: shelf.look === "grid" ? Kirigami.Units.gridUnit * shelf.nameLines : parent.height
                         }
                     }
                 }
@@ -1745,8 +1834,10 @@ PlasmoidItem {
                         try { return modelData.item.model; } catch (e) { return null; }
                     }
                     readonly property bool running: info ? info.IsLauncher !== true : false
-                    readonly property string name: info ? String((running ? info.display : info.AppName)
-                                                                 || info.AppName || info.display || "") : ""
+                    readonly property bool file: modelData.file === true
+                    readonly property string name: file ? root.fileName(modelData, root.folderVersion)
+                        : (info ? String((running ? info.display : info.AppName)
+                                         || info.AppName || info.display || "") : "")
                     // Where its icon stands when out: one step further from the arrow each,
                     // and sideways by the curve. And where it comes from: the arrow itself.
                     readonly property real homeX: shelf.fanBaseX + shelf.fanLean * shelf.fanCurve * index * index
@@ -1806,7 +1897,8 @@ PlasmoidItem {
                         id: fanPicture
                         x: -width / 2; y: -height / 2
                         width: shelf.fanIcon; height: shelf.fanIcon
-                        source: row.info ? row.info.decoration : ""
+                        source: row.file ? root.fileIcon(row.modelData, root.folderVersion)
+                                         : (row.info ? row.info.decoration : "")
                         active: rowArea.containsMouse
                     }
                     Rectangle {      // open: a small bar under its icon, as in the panel

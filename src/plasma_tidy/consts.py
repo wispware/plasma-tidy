@@ -71,7 +71,9 @@ DRAWER_DEFAULTS = {"closed": False, "paused": False, "name": "", "targets": [],
                    "tipGap": False,
                    "content": "widgets", "folderUrl": "", "folderSort": "modified",
                    "folderDesc": True, "folderDirsFirst": False, "folderHidden": False,
-                   "folderPreviews": [],
+                   "folderPreviews": [], "folderView": "auto", "folderFanMax": 9,
+                   "folderMax": 30, "folderColumns": 5, "folderIconSize": 0,
+                   "folderOpenItem": True,
                    "fitPanel": False,
                    "hoverDelay": 200, "autoClose": False, "closeDelay": 2000, "keepPanel": 0,
                    "closeScope": SCOPE_DRAWER, "closeOnPanelClick": False,
@@ -120,6 +122,10 @@ PANEL_NAMES = {
 # preview of, with the thumbnailers KDE has for them (others are left out without harm).
 FOLDER_SORTS = [("modified", "Date modified"), ("name", "Name"), ("size", "Size"),
                 ("type", "Type")]
+FOLDER_VIEWS = [("auto", "Automatic: a fan, a grid when there are more"), ("stack", "A fan"),
+                ("grid", "A grid"), ("list", "A list")]
+FOLDER_ICON_SIZES = [(0, "As the drawer's other icons"), (32, "Small"), (48, "Normal"),
+                     (64, "Large"), (96, "Very large"), (128, "Huge")]
 FOLDER_PREVIEWS = [("pictures", "Pictures", ["imagethumbnail", "jpegthumbnail", "svgthumbnail",
                                              "rawthumbnail", "exrthumbnail", "kraorathumbnail",
                                              "windowsimagethumbnail"]),
@@ -164,6 +170,7 @@ ICON_STYLES = [("arrow", "Arrow"), ("double", "Double arrow"), ("triangle", "Tri
                ("custom", "My own icon"), ("none", "No icon")]
 # Texts of the drawer's own settings page (DRAWER_CONFIG_QML); it gets them translated.
 DRAWER_PAGE_TEXTS = [
+    "Open the folder", "{n} more: open the folder", "{n} more", "The folder is empty. Open it",
     "Name:", "In this drawer", "Task manager:", "Hide all programs, open ones too",
     "Hide only pinned programs that are not open", "Opening and closing", "Open with:",
     "A click on the arrow", "Pointing at the arrow (a click works too)", "Pointing opens after:",

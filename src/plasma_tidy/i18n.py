@@ -686,6 +686,33 @@ TRANSLATIONS = {
             "het systeemvak. Uit: tegen het paneel aan, zoals Plasma het doet. Alleen bij een "
             "zwevend paneel zie je verschil. Werkt in een paneel waar een la in zit.",
         "Add a folder stack…": "Mappenstapel toevoegen…",
+        "Shown as:": "Getoond als:",
+        "Automatic: a fan, a grid when there are more": "Automatisch: een waaier, een raster als het er meer zijn",
+        "A fan": "Een waaier",
+        "A grid": "Een raster",
+        "A list": "Een lijst",
+        "Fan up to:": "Waaier tot:",
+        "The most files the fan shows. With Automatic: more files than this, and they show as a grid.":
+            "Zoveel bestanden toont de waaier hooguit. Met Automatisch: zijn het er meer, dan "
+            "worden ze een raster.",
+        "Grid and list up to:": "Raster en lijst tot:",
+        "The most files the grid and the list show. The rest is a click away, in the file manager.":
+            "Zoveel bestanden tonen het raster en de lijst hooguit. De rest is een klik verder, "
+            "in het bestandsbeheer.",
+        "Columns of the grid:": "Kolommen van het raster:",
+        "Icons:": "Iconen:",
+        "As the drawer's other icons": "Zoals de andere iconen van de lade",
+        "Small": "Klein",
+        "Normal": "Normaal",
+        "Large": "Groot",
+        "Very large": "Heel groot",
+        "Huge": "Enorm",
+        "At the end: open the folder (\"N more\" when not all fit)":
+            "Aan het eind: de map openen (\"N meer\" als niet alles past)",
+        "Open the folder": "De map openen",
+        "{n} more: open the folder": "Nog {n}: de map openen",
+        "{n} more": "Nog {n}",
+        "The folder is empty. Open it": "De map is leeg. Openen",
         "A drawer that shows the files of a folder, newest first, as a stack in a dock does.":
             "Een lade die de bestanden van een map toont, de nieuwste eerst, zoals een stapel in "
             "een dock.",

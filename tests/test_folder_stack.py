@@ -78,6 +78,21 @@ class SettingsPage(unittest.TestCase):
         self.assertEqual(values["folderPreviews"], ["textthumbnail"])
         self.assertEqual(page.label(), "Other")
 
+    def test_the_view_settings_come_back_as_set(self):
+        page = page_for(content="folder", folderUrl="file:///tmp/x", folderView="grid",
+                        folderFanMax=7, folderMax=50, folderColumns=6, folderIconSize=72,
+                        folderOpenItem=False)
+        values = page.values()
+        self.assertEqual((values["folderView"], values["folderFanMax"], values["folderMax"],
+                          values["folderColumns"], values["folderIconSize"],
+                          values["folderOpenItem"]), ("grid", 7, 50, 6, 72, False))
+        # A folder has its own look: the drawers' pop-up style is not for it. The fan's own
+        # settings count only when the folder can be a fan.
+        self.assertFalse(page.popup_style.isEnabled())
+        self.assertFalse(page.stack_bend.isEnabled())
+        page.folder_view.setCurrentIndex(page.folder_view.findData("auto"))
+        self.assertTrue(page.stack_bend.isEnabled())
+
     def test_the_order_is_named_after_the_sorting(self):
         page = page_for(content="folder", folderUrl="file:///tmp/x")
         page.folder_sort.setCurrentIndex(page.folder_sort.findData("modified"))

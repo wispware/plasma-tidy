@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
                              QWidget)
 
 from .consts import (ACTIVE_PLACES, ANIMATIONS, APP_NAME, DISPLAYS, DISPLAY_POPUP, DRAWER_SKIP,
-                     FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
+                     FOLDER_ICON_SIZES, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
                      MARK_OPEN, MOVE_STYLES, OPEN_CLICK, OPEN_HOVER, PANEL_CLICKS, PANEL_PLACES,
                      PLACE_AFTER, PLACE_BEFORE, PLACE_MANUAL, POPUP_PLACES, POPUP_STYLES,
                      SCOPE_DRAWER, SCOPE_PANEL, STACK_BENDS, TASKS_ALL, TASKS_PINNED, TASK_PLUGINS,
@@ -529,6 +529,35 @@ class DrawerPage(QWidget):
             check.setChecked(bool(chosen & set(plugins)))
             self.folder_previews[key] = (check, plugins)
             grid.addWidget(check, index // 2, index % 2)
+        self.folder_view = QComboBox()
+        for key, label in FOLDER_VIEWS:
+            self.folder_view.addItem(tr(label), key)
+        self.folder_view.setCurrentIndex(max(0, self.folder_view.findData(config["folderView"])))
+        self.folder_view.currentIndexChanged.connect(self.update_enabled)
+        form.addRow(tr("Shown as:"), self.folder_view)
+        self.folder_fan_max = QSpinBox(minimum=1, maximum=30, value=config["folderFanMax"])
+        self.folder_fan_max.setToolTip(tr("The most files the fan shows. With Automatic: more "
+                                          "files than this, and they show as a grid."))
+        form.addRow(tr("Fan up to:"), self.folder_fan_max)
+        self.folder_max = QSpinBox(minimum=1, maximum=500, value=config["folderMax"])
+        self.folder_max.setToolTip(tr("The most files the grid and the list show. The rest is a "
+                                      "click away, in the file manager."))
+        form.addRow(tr("Grid and list up to:"), self.folder_max)
+        self.folder_columns = QSpinBox(minimum=1, maximum=16, value=config["folderColumns"])
+        form.addRow(tr("Columns of the grid:"), self.folder_columns)
+        self.folder_icon_size = QComboBox()
+        for size, label in FOLDER_ICON_SIZES:
+            self.folder_icon_size.addItem(tr(label), size)
+        index = self.folder_icon_size.findData(config["folderIconSize"])
+        if index < 0:
+            self.folder_icon_size.addItem(f"{config['folderIconSize']} px", config["folderIconSize"])
+            index = self.folder_icon_size.count() - 1
+        self.folder_icon_size.setCurrentIndex(index)
+        form.addRow(tr("Icons:"), self.folder_icon_size)
+        self.folder_open_item = QCheckBox(tr("At the end: open the folder (\"N more\" when not all fit)"))
+        self.folder_open_item.setChecked(config["folderOpenItem"])
+        form.addRow(self.folder_open_item)
+
         kinds.setToolTip(tr("A small picture of what is in the file instead of the icon of its "
                             "kind. They are made the first time and kept, as Dolphin does."))
         form.addRow(tr("Previews of:"), kinds)
@@ -552,8 +581,7 @@ class DrawerPage(QWidget):
         """The folder settings for the drawer, or what it has when it shows no folder."""
         config = self.drawer["config"]
         if not self.folder_mode:
-            return {k: config[k] for k in ("folderUrl", "folderSort", "folderDesc",
-                                           "folderDirsFirst", "folderHidden", "folderPreviews")}
+            return {k: config[k] for k in config if k.startswith("folder")}
         path = self.folder_path.text().strip()
         url = QUrl.fromLocalFile(os.path.expanduser(path)).toString() if path.startswith(("/", "~")) else path
         return {"folderUrl": url,
@@ -562,7 +590,13 @@ class DrawerPage(QWidget):
                 "folderDirsFirst": self.folder_dirs.isChecked(),
                 "folderHidden": self.folder_hidden.isChecked(),
                 "folderPreviews": [p for check, plugins in self.folder_previews.values()
-                                   if check.isChecked() for p in plugins]}
+                                   if check.isChecked() for p in plugins],
+                "folderView": self.folder_view.currentData(),
+                "folderFanMax": self.folder_fan_max.value(),
+                "folderMax": self.folder_max.value(),
+                "folderColumns": self.folder_columns.value(),
+                "folderIconSize": self.folder_icon_size.currentData(),
+                "folderOpenItem": self.folder_open_item.isChecked()}
 
     def auto_name(self):
         """What the drawer is called without a name of its own: after its contents."""
@@ -589,10 +623,12 @@ class DrawerPage(QWidget):
         self.programs_box.setEnabled(tasks)
         # A folder only shows in a pop-up: there is nothing of it to put in the panel.
         self.display.setEnabled(not self.folder_mode)
-        popup = self.display.currentData() == DISPLAY_POPUP
-        self.popup_style.setEnabled(popup)
+        popup = self.folder_mode or self.display.currentData() == DISPLAY_POPUP
+        # A folder has its own choice of look, on the Contents page.
+        self.popup_style.setEnabled(popup and not self.folder_mode)
         # A fan comes out of the arrow, and has no background of its own.
-        fan = self.popup_style.currentData() == "stack"
+        fan = (self.folder_view.currentData() in ("auto", "stack") if self.folder_mode
+               else self.popup_style.currentData() == "stack")
         self.popup_place.setEnabled(popup and not fan)
         self.stack_bend.setEnabled(popup and fan)
         self.stack_names.setEnabled(popup and fan)
@@ -659,7 +695,7 @@ class DrawerPage(QWidget):
                 "indicator": self.mark.currentData(),
                 "place": self.place.currentData(),
                 "reverseArrow": self.reverse.isChecked(),
-                "display": self.display.currentData(),
+                "display": DISPLAY_POPUP if self.folder_mode else self.display.currentData(),
                 "popupStyle": self.popup_style.currentData(),
                 "popupPlace": self.popup_place.currentData(),
                 "popupBackground": self.popup_background.isChecked(),
