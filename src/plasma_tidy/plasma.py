@@ -496,20 +496,19 @@ class Plasma:
                 if (want != me.index) me.index = want;
             });""")
 
-    def move_beside(self, widget_id, others):
-        """Move a widget in the panel to just after the last of `others` (widget ids), so
-        that it stands with them: a folder stack put in a drawer, next to what else is in it."""
-        if not others:
-            return
-        self.run("var id = %d, others = %s;" % (widget_id, json.dumps([str(i) for i in others])) + """
+    def move_beside(self, widget_id, anchor_id, after=True):
+        """Move a widget in the panel to just after (or before) another one: a folder stack
+        put in a drawer goes next to the drawer's arrow."""
+        self.run("var id = %d, anchor = %d, after = %s;" % (widget_id, anchor_id, json.dumps(after)) + """
             panels().forEach(function (p) {
-                var me = null, last = null;
+                var me = null, there = null;
                 p.widgets().forEach(function (w) {
-                    if (w.id == id) { me = w; return; }
-                    if (others.indexOf(String(w.id)) >= 0 && (!last || w.index > last.index)) last = w;
+                    if (w.id == id) me = w;
+                    else if (w.id == anchor) there = w;
                 });
-                if (!me || !last) return;
-                var want = last.index + 1 - (me.index < last.index ? 1 : 0);
+                if (!me || !there) return;
+                // Our own slot leaves the order when we move: what is behind us shifts one.
+                var want = there.index + (after ? 1 : 0) - (me.index < there.index ? 1 : 0);
                 if (want != me.index) me.index = want;
             });""")
 

@@ -756,14 +756,13 @@ class DrawerPage(QWidget):
         config = self.drawer["config"]
         changed = {k: v for k, v in self.values().items() if v != config[k]}
         if "targets" in changed:
-            # A folder stack that comes into this drawer goes to stand with what else is in
-            # it, wherever it was in the panel; with nothing else, next to the arrow.
+            # A folder stack that comes into this drawer goes right next to the arrow, on the
+            # side where the drawer keeps its contents: a task manager fills the panel, so
+            # behind it the stack would end up far away at the other end.
             stacks = {str(i) for i in self.stacks}
-            added = [t for t in changed["targets"] if t in stacks and t not in config["targets"]]
-            others = [t for t in changed["targets"] if t not in added] or [str(self.drawer["id"])]
-            for stack in added:
-                plasma.move_beside(int(stack), others)
-                others = others + [stack]
+            after = changed.get("place", config["place"]) != PLACE_AFTER
+            for stack in [t for t in changed["targets"] if t in stacks and t not in config["targets"]]:
+                plasma.move_beside(int(stack), self.drawer["id"], after=after)
         if changed:
             plasma.set_drawer_config(self.drawer["id"], changed)
             config.update(changed)
