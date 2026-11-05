@@ -684,9 +684,9 @@ PlasmoidItem {
         hideOnWindowDeactivate: false
         // Never at no size: a window of 0 by 0 takes Plasma down.
         mainItem: Item { width: 1; height: 1 }
-        // Also while a stack's fan is up out of its icon in the task manager: the pointer is
-        // in the fan, not in the panel, and a panel that dodges windows would slide away.
-        visible: (root.panelKept || root.stackShowing) && !root.leaving
+        // (Not for a stack's fan: Tidy sees this window as a menu that is open, and the fan
+        // would never close. The drawer that holds the stack's icon stays open instead.)
+        visible: root.panelKept && !root.leaving
     }
     // Is a program's pop-up up right now? (It stays a moment after the pointer leaves it.)
     function tipUp() {
