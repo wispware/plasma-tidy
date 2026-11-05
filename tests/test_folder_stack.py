@@ -124,6 +124,9 @@ class SettingsPage(unittest.TestCase):
         values = page.values()
         self.assertEqual((values["folderClick"], values["folderMiddle"], values["folderMenu"],
                           values["folderDrag"]), ("show", "none", False, False))
+        self.assertEqual(values["folderSubdirs"], "inside")
+        page.folder_subdirs.setCurrentIndex(page.folder_subdirs.findData("manager"))
+        self.assertEqual(page.values()["folderSubdirs"], "manager")
         # A plain click always does something with the file: open it or show it.
         self.assertEqual([page.folder_click.itemData(i) for i in range(page.folder_click.count())],
                          ["open", "show"])

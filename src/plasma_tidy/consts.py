@@ -74,7 +74,7 @@ DRAWER_DEFAULTS = {"closed": False, "paused": False, "name": "", "targets": [],
                    "folderPreviews": [], "folderView": "auto", "folderFanMax": 9,
                    "folderMax": 30, "folderColumns": 5, "folderIconSize": 0,
                    "folderOpenItem": True, "folderClick": "open", "folderMiddle": "folder",
-                   "folderMenu": True, "folderDrag": True,
+                   "folderMenu": True, "folderDrag": True, "folderSubdirs": "inside",
                    "fitPanel": False,
                    "hoverDelay": 200, "autoClose": False, "closeDelay": 2000, "keepPanel": 0,
                    "closeScope": SCOPE_DRAWER, "closeOnPanelClick": False,
@@ -127,6 +127,8 @@ FOLDER_VIEWS = [("auto", "Automatic: a fan, a grid when there are more"), ("stac
                 ("grid", "A grid"), ("list", "A list")]
 FOLDER_CLICKS = [("open", "Opens it"), ("show", "Shows it in the file manager"),
                  ("folder", "Opens the folder"), ("none", "Nothing")]
+FOLDER_SUBDIRS = [("inside", "Opens in the stack, with a way back"),
+                  ("manager", "Opens in the file manager")]
 FOLDER_ICON_SIZES = [(0, "As the drawer's other icons"), (32, "Small"), (48, "Normal"),
                      (64, "Large"), (96, "Very large"), (128, "Huge")]
 FOLDER_PREVIEWS = [("pictures", "Pictures", ["imagethumbnail", "jpegthumbnail", "svgthumbnail",
@@ -175,7 +177,7 @@ ICON_STYLES = [("arrow", "Arrow"), ("double", "Double arrow"), ("triangle", "Tri
                ("custom", "My own icon"), ("none", "No icon")]
 # Texts of the drawer's own settings page (DRAWER_CONFIG_QML); it gets them translated.
 DRAWER_PAGE_TEXTS = [
-    "Open the folder", "{n} more: open the folder", "{n} more", "The folder is empty. Open it",
+    "Open the folder", "{n} more: open the folder", "{n} more", "Back to {name}", "The folder is empty. Open it",
     "Name:", "In this drawer", "Task manager:", "Hide all programs, open ones too",
     "Hide only pinned programs that are not open", "Opening and closing", "Open with:",
     "A click on the arrow", "Pointing at the arrow (a click works too)", "Pointing opens after:",

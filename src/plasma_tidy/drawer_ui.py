@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
                              QWidget)
 
 from .consts import (ACTIVE_PLACES, ANIMATIONS, APP_NAME, DISPLAYS, DISPLAY_POPUP, DRAWER_SKIP,
-                     FOLDER_CLICKS, FOLDER_ICON_SIZES, FOLDER_ICON_STYLES, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
+                     FOLDER_CLICKS, FOLDER_ICON_SIZES, FOLDER_ICON_STYLES, FOLDER_SUBDIRS, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
                      MARK_OPEN, MOVE_STYLES, OPEN_CLICK, OPEN_HOVER, PANEL_CLICKS, PANEL_PLACES,
                      PLACE_AFTER, PLACE_BEFORE, PLACE_MANUAL, POPUP_PLACES, POPUP_STYLES,
                      SCOPE_DRAWER, SCOPE_PANEL, STACK_BENDS, TASKS_ALL, TASKS_PINNED, TASK_PLUGINS,
@@ -540,6 +540,13 @@ class DrawerPage(QWidget):
         self.folder_middle.setCurrentIndex(max(0, self.folder_middle.findData(config["folderMiddle"])))
         form.addRow(tr("A click on a file:"), self.folder_click)
         form.addRow(tr("A middle click:"), self.folder_middle)
+        self.folder_subdirs = QComboBox()
+        for key, label in FOLDER_SUBDIRS:
+            self.folder_subdirs.addItem(tr(label), key)
+        self.folder_subdirs.setCurrentIndex(max(0, self.folder_subdirs.findData(config["folderSubdirs"])))
+        self.folder_subdirs.setToolTip(tr("In the stack a fan becomes a grid, with the way back "
+                                          "first. Closing the stack brings it back to the start."))
+        form.addRow(tr("A folder in it:"), self.folder_subdirs)
         self.folder_menu = QCheckBox(tr("A right-click gives the file manager's menu"))
         self.folder_menu.setChecked(config["folderMenu"])
         self.folder_menu.setToolTip(tr("Open with, copy, rename, to the trash, properties and "
@@ -632,7 +639,8 @@ class DrawerPage(QWidget):
                 "folderClick": self.folder_click.currentData(),
                 "folderMiddle": self.folder_middle.currentData(),
                 "folderMenu": self.folder_menu.isChecked(),
-                "folderDrag": self.folder_drag.isChecked()}
+                "folderDrag": self.folder_drag.isChecked(),
+                "folderSubdirs": self.folder_subdirs.currentData()}
 
     def auto_name(self):
         """What the drawer is called without a name of its own: after its contents."""

@@ -687,6 +687,13 @@ TRANSLATIONS = {
             "zwevend paneel zie je verschil. Werkt in een paneel waar een la in zit.",
         "Add a folder stack…": "Mappenstapel toevoegen…",
         "A click on a file:": "Een klik op een bestand:",
+        "A folder in it:": "Een map erin:",
+        "Opens in the stack, with a way back": "Opent in de stapel, met een weg terug",
+        "Opens in the file manager": "Opent in bestandsbeheer",
+        "In the stack a fan becomes a grid, with the way back first. Closing the stack brings it back to the start.":
+            "In de stapel wordt een waaier een raster, met de weg terug vooraan. Sluiten brengt "
+            "de stapel weer naar het begin.",
+        "Back to {name}": "Terug naar {name}",
         "A middle click:": "Een middelklik:",
         "Opens it": "Opent het",
         "Shows it in the file manager": "Toont het in bestandsbeheer",

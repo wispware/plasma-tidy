@@ -919,6 +919,28 @@ PlasmoidItem {
     property var folderAdapter: null    // how the model makes previews, and starts a drag
     property bool fileDragging: false   // a file is being dragged out of the pop-up
     property int menuRow: -1            // the file whose menu was opened last
+    // A folder in the folder, opened in the pop-up itself: where it is now ("" is the folder
+    // itself). Closing the pop-up comes back to the start, as a stack in a dock does.
+    property string folderPath: ""
+    readonly property bool folderInside: folderPath !== ""
+    Connections {
+        target: root.cfg
+        function onFolderUrlChanged() { root.folderPath = ""; }
+    }
+    function isFolder(row) {
+        try { return folderModel.data(folderModel.index(row, 0), Qt.UserRole + 3) === true; }
+        catch (e) { return false; }
+    }
+    function goUp() {
+        var here = folderPath.replace(/\/+$/, ""), start = String(cfg.folderUrl).replace(/\/+$/, "");
+        var up = here.substring(0, here.lastIndexOf("/"));
+        folderPath = (up.length > start.length && up.indexOf(start) === 0) ? up : "";
+    }
+    function urlName(url) {
+        url = String(url).replace(/\/+$/, "");
+        try { return decodeURIComponent(url.substring(url.lastIndexOf("/") + 1)) || url; }
+        catch (e) { return url; }
+    }
     property int folderCount: 0
     property string folderState: ""   // for the look at itself: "ok", "missing", or an error
     // How the folder model knows the ways of sorting (the columns of KDE's file list).
@@ -935,7 +957,7 @@ PlasmoidItem {
             var m = Qt.createQmlObject("import org.kde.private.desktopcontainment.folder as Folder\n"
                                        + "Folder.FolderModel {}", root, "folderModel");
             m.applet = Plasmoid;
-            m.url = Qt.binding(() => String(root.cfg.folderUrl));
+            m.url = Qt.binding(() => root.folderPath || String(root.cfg.folderUrl));
             m.sortMode = Qt.binding(() => root.folderSorts[root.cfg.folderSort] ?? 2);
             m.sortDesc = Qt.binding(() => root.cfg.folderDesc);
             m.sortDirsFirst = Qt.binding(() => root.cfg.folderDirsFirst);
@@ -993,8 +1015,12 @@ PlasmoidItem {
     onFolderLookChanged: listPopup.restart()
     property int folderVersion: 0      // goes up when a file's name, icon or place may have changed
     // How the pop-up shows the folder: "auto" is a fan for a few files and a grid for more.
-    readonly property string folderLook: cfg.folderView === "auto"
-        ? (folderCount <= cfg.folderFanMax ? "stack" : "grid") : cfg.folderView
+    readonly property string folderLook: {
+        var look = cfg.folderView === "auto" ? (folderCount <= cfg.folderFanMax ? "stack" : "grid")
+                                             : cfg.folderView;
+        // Inside a folder in the folder: a grid with a way back, rather than a fan.
+        return (folderInside && look === "stack") ? "grid" : look;
+    }
     // The size of the files' icons: the drawer's own (0), or one chosen for the folder.
     readonly property int fileIconSize: cfg.folderIconSize > 0 ? cfg.folderIconSize : Kirigami.Units.iconSizes.large
     // What the pop-up holds for a folder: its first files as far as the look has room for
@@ -1010,9 +1036,17 @@ PlasmoidItem {
         }
         if (cfg.folderOpenItem || folderCount === 0)
             list.push({file: true, open: true, more: folderCount - shown, key: "open:" + (folderCount - shown)});
+        if (folderInside) list.unshift({file: true, back: true, key: "back:" + folderPath});
         return list;
     }
     function fileName(entry, version) {
+        if (entry.back) {
+            var start = String(cfg.folderUrl).replace(/\/+$/, "");
+            var here = folderPath.replace(/\/+$/, "");
+            var up = here.substring(0, here.lastIndexOf("/"));
+            var name = up.length > start.length ? urlName(up) : folderTitle;
+            return folderLook === "grid" ? name : ui("Back to {name}").replace("{name}", name);
+        }
         if (entry.open) {
             if (folderCount === 0) return ui("The folder is empty. Open it");
             // In a grid the name has little room: there it is short.
@@ -1025,6 +1059,7 @@ PlasmoidItem {
         catch (e) { return ""; }
     }
     function fileIcon(entry, version) {
+        if (entry.back) return "go-previous";
         if (entry.open) return "document-open-folder";
         try { return folderModel.data(folderModel.index(entry.row, 0), Qt.DecorationRole); }
         catch (e) { return "unknown"; }
@@ -1034,9 +1069,15 @@ PlasmoidItem {
     function useFile(entry, button) {
         // What a click does, by button: open the file, show it in the file manager, open
         // the folder, or nothing. The way to the folder always opens the folder.
+        if (entry.back) { goUp(); return; }
         var how = entry.open ? "folder"
             : (button === Qt.MiddleButton ? cfg.folderMiddle : cfg.folderClick);
         if (how === "none") return;
+        // A folder in the folder: opened right here, if that is how it is set.
+        if (how === "open" && cfg.folderSubdirs === "inside" && isFolder(entry.row)) {
+            folderPath = fileUrl(entry.row);
+            return;
+        }
         try {
             if (how === "folder") Qt.openUrlExternally(folderModel.resolvedUrl);
             else if (how === "show") askTidy("ShowFile", fileUrl(entry.row));
@@ -1058,7 +1099,7 @@ PlasmoidItem {
     // A right-click on a file: the file manager's own menu for it (open with, copy, rename,
     // to the trash, properties...). On the way to the folder: the folder's menu (new, paste).
     function fileMenu(entry, item) {
-        if (!folderModel || !cfg.folderMenu) return;
+        if (!folderModel || !cfg.folderMenu || entry.back) return;
         try {
             folderModel.clearSelection();
             if (!entry.open) {
@@ -1073,7 +1114,7 @@ PlasmoidItem {
     // Dragging a file out: to the desktop, into a folder, onto a program. The folder model
     // starts the drag, from the item that was pressed, which lives in the pop-up's window.
     function dragFile(entry, item, at) {
-        if (!folderModel || !folderAdapter || entry.open || !cfg.folderDrag) return;
+        if (!folderModel || !folderAdapter || entry.open || entry.back || !cfg.folderDrag) return;
         try {
             folderModel.clearSelection();
             folderModel.setSelected(entry.row);
@@ -1113,7 +1154,7 @@ PlasmoidItem {
             var along = t => (typeof t.index === "number") ? t.index : (root.vertical ? t.y : t.x);
             if (root.folderMode) {
                 var files = root.popupMode ? root.folderEntries() : [];
-                var keys = l => l.map(e => e.key).join("\n");
+                var keys = l => l.map(e => e.key).join("\n") + "|" + root.folderPath;
                 if (keys(files) !== keys(root.popupItems)) root.popupItems = files;
                 return;
             }
@@ -1544,7 +1585,7 @@ PlasmoidItem {
         backgroundHints: PlasmaCore.Dialog.NoBackground
         visible: false
         onVisibleChanged: {
-            if (!visible) { shelf.fanOpen = false; return; }
+            if (!visible) { shelf.fanOpen = false; root.folderPath = ""; return; }
             if (shelf.fan) { appear.stop(); shelf.opacity = 1; shelf.shift = 0; shelf.fanOpen = true; }
             else appear.restart();
         }
@@ -1842,7 +1883,7 @@ PlasmoidItem {
                         }
                         DragHandler {
                             target: null
-                            enabled: cell.file && !cell.modelData.open && root.cfg.folderDrag
+                            enabled: cell.file && !cell.modelData.open && !cell.modelData.back && root.cfg.folderDrag
                             onActiveChanged: if (active) root.dragFile(cell.modelData, cell, centroid.pressPosition)
                         }
                         // Its name in a balloon, unless Plasma's balloons or the programs'
@@ -1981,7 +2022,7 @@ PlasmoidItem {
                         }
                         DragHandler {
                             target: null
-                            enabled: row.file && !row.modelData.open && root.cfg.folderDrag
+                            enabled: row.file && !row.modelData.open && !row.modelData.back && root.cfg.folderDrag
                             onActiveChanged: if (active) root.dragFile(row.modelData, rowArea, centroid.pressPosition)
                         }
                     }
