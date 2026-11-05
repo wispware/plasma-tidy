@@ -16,7 +16,7 @@ import tempfile
 from plasma_tidy import widgets
 from plasma_tidy.files import new_name_problem
 from plasma_tidy.consts import DRAWER_DEFAULTS, FOLDER_PREVIEWS
-from plasma_tidy.drawer_ui import DrawerPage
+from plasma_tidy.drawer_ui import DrawerPage, DrawerTab
 
 app = QApplication.instance() or QApplication([])
 
@@ -161,6 +161,47 @@ class Placing(unittest.TestCase):
         plasma = mock.Mock()
         page.apply(plasma)
         plasma.move_beside.assert_called_once_with(70, 60, after=False)
+
+
+class Launcher(unittest.TestCase):
+    def test_the_launcher_only_tells_tidy(self):
+        text = widgets.stack_launcher(47, "Downloads", "folder-downloads")
+        self.assertIn("Name=Downloads\n", text)
+        self.assertIn("Icon=folder-downloads\n", text)
+        self.assertIn("dbus-send --session", text)
+        self.assertIn(".ToggleStack string:47\n", text)
+        # Not in the application menu, and no busy pointer while "it starts".
+        for line in ("NoDisplay=true", "StartupNotify=false"):
+            self.assertIn(line + "\n", text)
+
+    def tab_with(self, page, launchers):
+        tab = mock.Mock()
+        tab.pages = [page]
+        tab.panels = [{"panel": 2, "widgets": PANEL}]
+        tab.plasma = mock.Mock()
+        tab.plasma.task_launchers.return_value = launchers
+        tab.unpin_stack = lambda drawer_id, found=None: DrawerTab.unpin_stack(tab, drawer_id, found)
+        return tab
+
+    def test_switched_on_it_is_pinned_after_the_others(self):
+        page = page_for(content="folder", folderUrl="file:///tmp/Downloads", folderLauncher=True)
+        tab = self.tab_with(page, {5: ["applications:org.kde.dolphin.desktop"]})
+        with tempfile.TemporaryDirectory() as apps, mock.patch.object(widgets, "APPS_DIR", apps):
+            DrawerTab.sync_launchers(tab)
+            self.assertTrue(os.path.exists(os.path.join(apps, "tidy-stack-60.desktop")))
+            url = widgets.stack_launcher_url(60)
+        tab.plasma.set_task_launchers.assert_called_once_with(
+            5, ["applications:org.kde.dolphin.desktop", url])
+
+    def test_switched_off_it_is_unpinned_and_gone(self):
+        page = page_for(content="folder", folderUrl="file:///tmp/Downloads")
+        with tempfile.TemporaryDirectory() as apps, mock.patch.object(widgets, "APPS_DIR", apps):
+            url = widgets.stack_launcher_url(60)
+            widgets.write_stack_launcher(60, "Downloads", "folder")
+            tab = self.tab_with(page, {5: ["applications:a.desktop", url]})
+            DrawerTab.sync_launchers(tab)
+            self.assertFalse(os.path.exists(os.path.join(apps, "tidy-stack-60.desktop")))
+        tab.plasma.set_task_launchers.assert_called_once_with(5, ["applications:a.desktop"])
 
 
 class Renaming(unittest.TestCase):

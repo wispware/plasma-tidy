@@ -8,7 +8,7 @@ import sys
 
 from PyQt6.QtCore import QStandardPaths, QUrl
 
-from .consts import (APP_ICON, APP_NAME, DISPLAY_POPUP, DRAWER_DEFAULTS, DRAWER_DIR, DRAWER_ID,
+from .consts import (APP_ICON, APP_NAME, APPS_DIR, DBUS_NAME, DISPLAY_POPUP, DRAWER_DEFAULTS, DRAWER_DIR, DRAWER_ID,
                      DRAWER_PAGE_TEXTS, FOLDER_PREVIEWS, FOLDER_PREVIEWS_DEFAULT,
                      FADE_DIR, FADE_ID, ICON_DIR, LICENSE, SYSTEM_ICON, TASKS_PINNED, TRAY_ICON,
                      TRAY_ICON_HIDDEN, VERSION)
@@ -88,6 +88,46 @@ def folder_icon(url):
         if QStandardPaths.writableLocation(place).rstrip("/") == path:
             return icon
     return "folder"
+
+
+def stack_launcher_path(drawer_id):
+    return os.path.join(APPS_DIR, f"tidy-stack-{drawer_id}.desktop")
+
+
+def stack_launcher_url(drawer_id):
+    return QUrl.fromLocalFile(stack_launcher_path(drawer_id)).toString()
+
+
+def stack_launcher(drawer_id, name, icon):
+    """The launcher that stands for a folder stack among the task manager's pinned programs.
+    A click on it tells Tidy, which tells the stack to open; it starts no program and shows
+    no busy pointer. Hidden from the application menu."""
+    return "\n".join([
+        "[Desktop Entry]", "Type=Application", f"Name={name}", f"Icon={icon}",
+        f"Exec=dbus-send --session --type=method_call --dest={DBUS_NAME} / "
+        f"{DBUS_NAME}.ToggleStack string:{drawer_id}",
+        "NoDisplay=true", "StartupNotify=false", "X-KDE-StartupNotify=false", ""])
+
+
+def write_stack_launcher(drawer_id, name, icon):
+    os.makedirs(APPS_DIR, exist_ok=True)
+    path = stack_launcher_path(drawer_id)
+    text = stack_launcher(drawer_id, name.replace("\n", " "), icon)
+    try:
+        with open(path) as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def remove_stack_launcher(drawer_id):
+    try:
+        os.remove(stack_launcher_path(drawer_id))
+    except OSError:
+        pass
 
 
 def install_drawer():

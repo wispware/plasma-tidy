@@ -28,6 +28,8 @@ class DBusAdaptor(QDBusAbstractAdaptor):
     MenuOpen = pyqtSignal(bool)
     # A panel slid out of view, on this screen and this edge: a drawer in it may close.
     PanelGone = pyqtSignal(str, str)
+    # A folder stack's icon among the pinned programs was clicked: that stack opens or closes.
+    StackToggle = pyqtSignal(str)
 
     def __init__(self, autohide):
         super().__init__(autohide)
@@ -79,6 +81,11 @@ class DBusAdaptor(QDBusAbstractAdaptor):
     @pyqtSlot(str)
     def KWinCheck(self, found):
         self.autohide.on_check("kwin", "", found)
+
+    # From a folder stack's launcher in the task manager (see widgets.stack_launcher).
+    @pyqtSlot(str)
+    def ToggleStack(self, drawer_id):
+        self.StackToggle.emit(drawer_id)
 
     # For a drawer that shows a folder: a file shown in the file manager, a file renamed.
     @pyqtSlot(str)

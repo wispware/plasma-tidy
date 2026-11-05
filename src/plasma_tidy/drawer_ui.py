@@ -21,7 +21,8 @@ from .consts import (ACTIVE_PLACES, ANIMATIONS, APP_NAME, DISPLAYS, DISPLAY_POPU
                      TASK_POPUPS, TRAY_ARROWS)
 from .i18n import tr
 from .plasma import app_icon, panel_widget_name, plasma_balloons
-from .widgets import install_drawer, new_drawer, new_folder_stack
+from .widgets import (folder_icon, install_drawer, new_drawer, new_folder_stack, remove_stack_launcher,
+                      stack_launcher_url, write_stack_launcher)
 
 
 def stack_name(config):
@@ -548,6 +549,13 @@ class DrawerPage(QWidget):
         self.folder_subdirs.setToolTip(tr("In the stack a fan becomes a grid, with the way back "
                                           "first. Closing the stack brings it back to the start."))
         form.addRow(tr("A folder in it:"), self.folder_subdirs)
+        self.folder_launcher = QCheckBox(tr("Its icon stands among the pinned programs of the "
+                                            "task manager"))
+        self.folder_launcher.setChecked(config["folderLauncher"])
+        self.folder_launcher.setToolTip(tr(
+            "After the last pinned program, before the open ones. You can drag it like the "
+            "others, and a drawer that hides pinned programs hides it with them."))
+        form.addRow(self.folder_launcher)
         self.folder_menu = QCheckBox(tr("A right-click gives the file manager's menu"))
         self.folder_menu.setChecked(config["folderMenu"])
         self.folder_menu.setToolTip(tr("Open with, copy, rename, to the trash, properties and "
@@ -641,7 +649,8 @@ class DrawerPage(QWidget):
                 "folderMiddle": self.folder_middle.currentData(),
                 "folderMenu": self.folder_menu.isChecked(),
                 "folderDrag": self.folder_drag.isChecked(),
-                "folderSubdirs": self.folder_subdirs.currentData()}
+                "folderSubdirs": self.folder_subdirs.currentData(),
+                "folderLauncher": self.folder_launcher.isChecked()}
 
     def auto_name(self):
         """What the drawer is called without a name of its own: after its contents."""
@@ -1049,9 +1058,49 @@ class DrawerTab(QWidget):
         if drawer_id is None:
             return
         self.apply()
+        self.unpin_stack(drawer_id)
         self.plasma.remove_drawer(drawer_id)
         self.rebuild()
 
     def apply(self):
         for page in self.pages:
             page.apply(self.plasma)
+        self.sync_launchers()
+
+    def sync_launchers(self):
+        """A folder stack's icon among the pinned programs: made, kept up to date, or taken
+        away, as each stack is set. It goes in the first task manager of the stack's panel,
+        after the last pinned program."""
+        stacks = [page for page in self.pages if page.folder_mode]
+        if not stacks:
+            return
+        launchers = self.plasma.task_launchers()
+        panels = {panel["panel"]: panel for panel in self.panels}
+        for page in stacks:
+            config, drawer_id = page.drawer["config"], page.drawer["id"]
+            url = stack_launcher_url(drawer_id)
+            if not config["folderLauncher"]:
+                self.unpin_stack(drawer_id, launchers)
+                continue
+            icon = (config["iconCustom"] if config["icon"] == "custom" and config["iconCustom"]
+                    else folder_icon(config["folderUrl"]))
+            write_stack_launcher(drawer_id, page.label(), icon)
+            panel = panels.get(page.drawer["panel"], {"widgets": []})
+            tasks = [w["id"] for w in panel["widgets"] if w["type"] in TASK_PLUGINS]
+            if tasks and not any(url in v for v in launchers.values()):
+                self.plasma.set_task_launchers(tasks[0], launchers.get(tasks[0], []) + [url])
+            # It is in the task manager now: no drawer holds the widget itself any more.
+            for other in self.pages:
+                targets = other.drawer["config"]["targets"]
+                if str(drawer_id) in targets:
+                    kept = [t for t in targets if t != str(drawer_id)]
+                    self.plasma.set_drawer_config(other.drawer["id"], {"targets": kept})
+                    other.drawer["config"]["targets"] = kept
+
+    def unpin_stack(self, drawer_id, launchers=None):
+        url = stack_launcher_url(drawer_id)
+        for widget_id, pinned in (launchers if launchers is not None
+                                  else self.plasma.task_launchers()).items():
+            if url in pinned:
+                self.plasma.set_task_launchers(widget_id, [i for i in pinned if i != url])
+        remove_stack_launcher(drawer_id)

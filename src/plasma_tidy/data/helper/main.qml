@@ -103,7 +103,8 @@ PlasmoidItem {
                 // Tidy's other signals are for the drawers. A signal without a function here
                 // makes Plasma write a line in the log each time it comes.
                 + 'function dbusPeeking(on) {} function dbusMenuOpen(on) {} '
-                + 'function dbusPanelGone(screen, edge) {} function dbusDesktopActivated() {} } }',
+                + 'function dbusPanelGone(screen, edge) {} function dbusDesktopActivated() {} '
+                + 'function dbusStackToggle(id) {} } }',
                 root, "tidyLink");
             bus.name = tidy;
             bus.told.connect(told);

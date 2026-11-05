@@ -39,6 +39,8 @@ TRAY_ICON_HIDDEN = f"{APP_ICON}-hidden-symbolic"
 ICON_DIR = os.path.expanduser("~/.local/share/icons/hicolor")
 SYSTEM_ICON = f"/usr/share/icons/hicolor/scalable/apps/{APP_ICON}.svg"  # from the package
 DRAWER_DIR = os.path.expanduser(f"~/.local/share/plasma/plasmoids/{DRAWER_ID}")
+# Where a folder stack's icon for the task manager is written (see widgets.stack_launcher).
+APPS_DIR = os.path.expanduser("~/.local/share/applications")
 FADE_ID = "io.github.wispware.plasmatidy.fade"
 FADE_DIR = os.path.expanduser(f"~/.local/share/plasma/plasmoids/{FADE_ID}")
 TASK_PLUGINS = ("org.kde.plasma.icontasks", "org.kde.plasma.taskmanager")
@@ -75,6 +77,7 @@ DRAWER_DEFAULTS = {"closed": False, "paused": False, "name": "", "targets": [],
                    "folderMax": 30, "folderColumns": 5, "folderIconSize": 0,
                    "folderOpenItem": True, "folderClick": "open", "folderMiddle": "folder",
                    "folderMenu": True, "folderDrag": True, "folderSubdirs": "inside",
+                   "folderLauncher": False,
                    "fitPanel": False,
                    "hoverDelay": 200, "autoClose": False, "closeDelay": 2000, "keepPanel": 0,
                    "closeScope": SCOPE_DRAWER, "closeOnPanelClick": False,

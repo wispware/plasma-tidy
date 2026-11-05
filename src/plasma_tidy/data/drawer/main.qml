@@ -74,6 +74,7 @@ PlasmoidItem {
             tidyLink = Qt.createQmlObject('import QtQuick; import org.kde.plasma.workspace.dbus as DBus; '
                 + 'QtObject { id: link; property string name: "io.github.wispware.PlasmaTidy"; '
                 + 'property bool runs: watch.registered; signal peek(bool on); signal desktop(); signal menu(bool on); '
+                + 'signal stack(string id); '
                 + 'function call(member, args) { DBus.SessionBus.asyncCall({"service": name, "path": "/", '
                 + '"iface": name, "member": member, "arguments": args}); } '
                 + 'signal panelGone(string screen, string edge); '
@@ -85,12 +86,19 @@ PlasmoidItem {
                 + 'function dbusMenuOpen(on) { link.menu(on === true || String(on) === "true"); } '
                 + 'function dbusPanelGone(screen, edge) { link.panelGone(String(screen), String(edge)); } '
                 + 'function dbusDesktopActivated() { link.desktop(); } '
+                + 'function dbusStackToggle(id) { link.stack(String(id)); } '
                 // The other two are for the helper on the desktop. A signal without a
                 // function here makes Plasma write a line in the log each time it comes.
                 + 'function dbusDesktopState(text) {} function dbusStarted() {} } }',
                 root, "tidyLink");
             tidyLink.peek.connect(on => { root.peeking = on; });
             tidyLink.menu.connect(on => { root.menuOpen = on; });
+            // Its icon among the pinned programs was clicked (see folderLauncher).
+            tidyLink.stack.connect(id => {
+                if (id !== String(Plasmoid.id) || !root.folderMode) return;
+                if (root.cfg.paused) root.cfg.paused = false;
+                else root.toggle();
+            });
             // The panel this drawer is in slid out of view: it comes back tidy.
             tidyLink.panelGone.connect((screen, edge) => {
                 if (root.cfg.closeOnPanelHide && !root.cfg.closed && !root.cfg.paused && !root.peeking
@@ -1124,6 +1132,38 @@ PlasmoidItem {
             console.warn("TIDYDRAWER cannot drag this file: " + e);
         }
     }
+    // The stack's icon among the pinned programs: the task manager's icon for the launcher
+    // Tidy made for it ("tidy-stack-<number>.desktop"). The pop-up comes out of that.
+    function findLauncher() {
+        var name = "tidy-stack-" + Plasmoid.id + ".desktop";
+        for (var i = 0; i < siblings.length; i++) {
+            var s = siblings[i];
+            if (!isTasks(s.plugin)) continue;
+            try {
+                var list = s.item.applet.taskList.children;
+                for (var j = 0; j < list.length; j++) {
+                    var c = list[j], url = "";
+                    try { url = String(c.model.LauncherUrlWithoutIcon || c.model.LauncherUrl || ""); } catch (e) {}
+                    if (url.indexOf(name) >= 0) return c;
+                }
+            } catch (e) {}
+        }
+        return null;
+    }
+    function launcherSpan(item) {
+        var p = item.mapToItem(root, 0, 0);
+        var from = vertical ? p.y : p.x;
+        return {from: from, to: from + (vertical ? item.height : item.width)};
+    }
+    // Opened from that icon: when another drawer tucks the icon away, the stack goes too.
+    Timer {
+        interval: 250; repeat: true
+        running: root.launcherOnly && !root.cfg.closed
+        onTriggered: {
+            var c = root.findLauncher();
+            if (!c || !c.visible || c.opacity < 0.5 || c.width < 2) root.cfg.closed = true;
+        }
+    }
     // The newest few files for the pile in the panel (see "pile" at the arrow).
     readonly property var pileFiles: {
         folderVersion;
@@ -1404,7 +1444,8 @@ PlasmoidItem {
         var x = 0, y = 0, w = root.width, h = root.height;
         var top = topItem(), away = 0, lead = 0, trail = 0;
         try {
-            var beside = neighbour();
+            var launcher = launcherOnly ? findLauncher() : null;
+            var beside = launcher ? null : neighbour();
             away = awayFromPlace(beside);
             // Across the panel. Standing on it: from the panel's own background. Floating
             // above it, the way Plasma's own pop-ups do: from the edge of the panel's window,
@@ -1423,7 +1464,7 @@ PlasmoidItem {
             // the arrow is near an end. A pop-up is centred on what it belongs to, so that is
             // made a thin line where the pop-up's middle must come.
             var size = vertical ? shelf.bodyHeight : shelf.bodyWidth;
-            var on = standsOn(beside, away);
+            var on = launcher ? launcherSpan(launcher) : standsOn(beside, away);
             var middle = (on.from + on.to) / 2;
             if (shelf.fan) {
                 // Which way a fan bends. Beside a side panel: away from it. Above or under a
@@ -3659,9 +3700,12 @@ PlasmoidItem {
         try { return String(Plasmoid.globalShortcut) !== "" && Plasmoid.globalShortcut.toString() !== ""; }
         catch (e) { return false; }
     }
-    readonly property bool slim: cfg.arrowSlim && cfg.icon === "none" && opensOtherwise
-                                 && !editing && !leaving && !cfg.paused && !stretching
-                                 && !(cfg.arrowSlimMark && markShown)
+    readonly property bool slim: (cfg.arrowSlim && cfg.icon === "none" && opensOtherwise
+                                  && !editing && !leaving && !cfg.paused && !stretching
+                                  && !(cfg.arrowSlimMark && markShown)) || launcherOnly
+    // A folder stack whose icon stands among the pinned programs of the task manager: the
+    // widget itself takes no room in the panel (except while you edit the panel).
+    readonly property bool launcherOnly: folderMode && cfg.folderLauncher && !editing && !leaving
     readonly property int room: slim ? 0 : thickness
     // No width alone leaves the space the panel keeps between two widgets, twice. So the
     // drawer's place in the panel is taken out altogether, the way it does that for a widget

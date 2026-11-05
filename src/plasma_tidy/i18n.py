@@ -687,6 +687,11 @@ TRANSLATIONS = {
             "zwevend paneel zie je verschil. Werkt in een paneel waar een la in zit.",
         "Add a folder stack…": "Mappenstapel toevoegen…",
         "A click on a file:": "Een klik op een bestand:",
+        "Its icon stands among the pinned programs of the task manager":
+            "Het icoon staat tussen de vastgezette programma's van de takenbalk",
+        "After the last pinned program, before the open ones. You can drag it like the others, and a drawer that hides pinned programs hides it with them.":
+            "Na het laatste vastgezette programma, vóór de open programma's. Je kunt het verslepen "
+            "zoals de andere, en een lade die vastgezette programma's verstopt, verstopt het mee.",
         "A folder in it:": "Een map erin:",
         "Opens in the stack, with a way back": "Opent in de stapel, met een weg terug",
         "Opens in the file manager": "Opent in bestandsbeheer",

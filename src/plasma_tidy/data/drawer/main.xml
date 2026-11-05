@@ -42,6 +42,7 @@
     <entry name="folderMenu" type="Bool"><default>true</default></entry>
     <entry name="folderDrag" type="Bool"><default>true</default></entry>
     <entry name="folderSubdirs" type="String"><default>inside</default></entry>
+    <entry name="folderLauncher" type="Bool"><default>false</default></entry>
     <entry name="fitPanel" type="Bool"><default>false</default></entry>
     <entry name="taskKeep" type="StringList"><default></default></entry>
     <entry name="taskList" type="String"><default></default></entry>
