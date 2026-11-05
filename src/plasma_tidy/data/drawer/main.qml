@@ -1034,8 +1034,9 @@ PlasmoidItem {
     readonly property string folderLook: {
         var look = cfg.folderView === "auto" ? (folderCount <= cfg.folderFanMax ? "stack" : "grid")
                                              : cfg.folderView;
-        // Inside a folder in the folder: a grid with a way back, rather than a fan.
-        return (folderInside && look === "stack") ? "grid" : look;
+        // Inside a folder in the folder: by the same rule as the stack itself, or always a
+        // grid or a list, as set. The way back is first: in a fan the one nearest the icon.
+        return (folderInside && cfg.folderSubView !== "same") ? cfg.folderSubView : look;
     }
     // The size of the files' icons: the drawer's own (0), or one chosen for the folder.
     readonly property int fileIconSize: cfg.folderIconSize > 0 ? cfg.folderIconSize : Kirigami.Units.iconSizes.large

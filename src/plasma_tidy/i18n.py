@@ -695,9 +695,15 @@ TRANSLATIONS = {
         "A folder in it:": "Een map erin:",
         "Opens in the stack, with a way back": "Opent in de stapel, met een weg terug",
         "Opens in the file manager": "Opent in bestandsbeheer",
-        "In the stack a fan becomes a grid, with the way back first. Closing the stack brings it back to the start.":
-            "In de stapel wordt een waaier een raster, met de weg terug vooraan. Sluiten brengt "
-            "de stapel weer naar het begin.",
+        "In the stack, with the way back first. Closing the stack brings it back to the start.":
+            "In de stapel, met de weg terug vooraan. Sluiten brengt de stapel weer naar het begin.",
+        "Shown there as:": "Daar getoond als:",
+        "As the stack itself": "Zoals de stapel zelf",
+        "Always a grid": "Altijd een raster",
+        "Always a list": "Altijd een lijst",
+        "As the stack itself: with Automatic a fan for a few files and a grid for more. The way back comes first.":
+            "Zoals de stapel zelf: met Automatisch een waaier voor een paar bestanden en een raster "
+            "voor meer. De weg terug komt eerst.",
         "Back to {name}": "Terug naar {name}",
         "A middle click:": "Een middelklik:",
         "Opens it": "Opent het",

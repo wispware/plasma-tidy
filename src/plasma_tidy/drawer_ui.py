@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
                              QWidget)
 
 from .consts import (ACTIVE_PLACES, ANIMATIONS, APP_NAME, DISPLAYS, DISPLAY_POPUP, DRAWER_SKIP,
-                     FOLDER_CLICKS, FOLDER_ICON_SIZES, FOLDER_ICON_STYLES, FOLDER_SUBDIRS, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
+                     FOLDER_CLICKS, FOLDER_ICON_SIZES, FOLDER_ICON_STYLES, FOLDER_SUB_VIEWS, FOLDER_SUBDIRS, FOLDER_PLUGIN, FOLDER_PREVIEWS, FOLDER_SORTS, FOLDER_VIEWS, ICON_STYLES, MARK_ATTENTION, MARK_COUNT, MARK_NONE,
                      MARK_OPEN, MOVE_STYLES, OPEN_CLICK, OPEN_HOVER, PANEL_CLICKS, PANEL_PLACES,
                      PLACE_AFTER, PLACE_BEFORE, PLACE_MANUAL, POPUP_PLACES, POPUP_STYLES,
                      SCOPE_DRAWER, SCOPE_PANEL, STACK_BENDS, TASKS_ALL, TASKS_PINNED, TASK_PLUGINS,
@@ -546,9 +546,19 @@ class DrawerPage(QWidget):
         for key, label in FOLDER_SUBDIRS:
             self.folder_subdirs.addItem(tr(label), key)
         self.folder_subdirs.setCurrentIndex(max(0, self.folder_subdirs.findData(config["folderSubdirs"])))
-        self.folder_subdirs.setToolTip(tr("In the stack a fan becomes a grid, with the way back "
-                                          "first. Closing the stack brings it back to the start."))
+        self.folder_subdirs.setToolTip(tr("In the stack, with the way back first. Closing the "
+                                          "stack brings it back to the start."))
         form.addRow(tr("A folder in it:"), self.folder_subdirs)
+        self.folder_sub_view = QComboBox()
+        for key, label in FOLDER_SUB_VIEWS:
+            self.folder_sub_view.addItem(tr(label), key)
+        self.folder_sub_view.setCurrentIndex(max(0, self.folder_sub_view.findData(config["folderSubView"])))
+        self.folder_sub_view.setToolTip(tr("As the stack itself: with Automatic a fan for a few "
+                                           "files and a grid for more. The way back comes first."))
+        form.addRow(tr("Shown there as:"), self.folder_sub_view)
+        self.folder_subdirs.currentIndexChanged.connect(
+            lambda: self.folder_sub_view.setEnabled(self.folder_subdirs.currentData() == "inside"))
+        self.folder_sub_view.setEnabled(self.folder_subdirs.currentData() == "inside")
         self.folder_launcher = QCheckBox(tr("Its icon stands among the pinned programs of the "
                                             "task manager"))
         self.folder_launcher.setChecked(config["folderLauncher"])
@@ -650,7 +660,8 @@ class DrawerPage(QWidget):
                 "folderMenu": self.folder_menu.isChecked(),
                 "folderDrag": self.folder_drag.isChecked(),
                 "folderSubdirs": self.folder_subdirs.currentData(),
-                "folderLauncher": self.folder_launcher.isChecked()}
+                "folderLauncher": self.folder_launcher.isChecked(),
+                "folderSubView": self.folder_sub_view.currentData()}
 
     def auto_name(self):
         """What the drawer is called without a name of its own: after its contents."""

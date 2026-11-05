@@ -125,8 +125,13 @@ class SettingsPage(unittest.TestCase):
         self.assertEqual((values["folderClick"], values["folderMiddle"], values["folderMenu"],
                           values["folderDrag"]), ("show", "none", False, False))
         self.assertEqual(values["folderSubdirs"], "inside")
+        self.assertEqual(values["folderSubView"], "same")
+        page.folder_sub_view.setCurrentIndex(page.folder_sub_view.findData("list"))
+        self.assertEqual(page.values()["folderSubView"], "list")
         page.folder_subdirs.setCurrentIndex(page.folder_subdirs.findData("manager"))
         self.assertEqual(page.values()["folderSubdirs"], "manager")
+        # Opened in the file manager, there is no look to choose for it.
+        self.assertFalse(page.folder_sub_view.isEnabled())
         # A plain click always does something with the file: open it or show it.
         self.assertEqual([page.folder_click.itemData(i) for i in range(page.folder_click.count())],
                          ["open", "show"])
