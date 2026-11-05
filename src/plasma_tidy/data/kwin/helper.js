@@ -75,7 +75,9 @@ function reportPopups() {
     callDBus("%(name)s", "/", "%(name)s", "PopupOpen", popups > 0);
 }
 function trackPopup(w) {
-    if (!w.popupWindow) return;
+    // (Not the drawers' own empty window of a pixel or two that holds a panel in view: it
+    // is no menu, and counting it would keep the drawers open for as long as it is up.)
+    if (!w.popupWindow || (w.frameGeometry.width <= 2 && w.frameGeometry.height <= 2)) return;
     popups++;
     reportPopups();
     w.closed.connect(function () { popups = Math.max(0, popups - 1); reportPopups(); });

@@ -687,6 +687,11 @@ TRANSLATIONS = {
             "zwevend paneel zie je verschil. Werkt in een paneel waar een la in zit.",
         "Add a folder stack…": "Mappenstapel toevoegen…",
         "A click on a file:": "Een klik op een bestand:",
+        "The panel stays in view while the drawer is open": "Het paneel blijft in beeld zolang de lade open is",
+        "A panel that hides by itself (auto-hide, dodging a window, or hidden together with the desktop icons) does not slide away while this drawer is open, also when the pointer leaves the panel. Once the drawer closes, it hides as usual.":
+            "Een paneel dat zichzelf verbergt (automatisch verbergen, vensters ontwijken, of samen "
+            "met de bureaubladiconen verborgen) schuift niet weg zolang deze lade open is, ook niet "
+            "als de muis het paneel verlaat. Gaat de lade dicht, dan verbergt het zich zoals altijd.",
         "Its icon stands among the pinned programs of the task manager":
             "Het icoon staat tussen de vastgezette programma's van de takenbalk",
         "After the last pinned program, before the open ones. You can drag it like the others, and a drawer that hides pinned programs hides it with them.":

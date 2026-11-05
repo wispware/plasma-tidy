@@ -299,6 +299,13 @@ class DrawerPage(QWidget):
         self.on_maximized.setChecked(config["closeOnMaximized"])
         form.addRow(self.on_maximized)
 
+        self.keep_panel_open = QCheckBox(tr("The panel stays in view while the drawer is open"))
+        self.keep_panel_open.setChecked(config["keepPanelOpen"])
+        self.keep_panel_open.setToolTip(tr(
+            "A panel that hides by itself (auto-hide, dodging a window, or hidden together with "
+            "the desktop icons) does not slide away while this drawer is open, also when the "
+            "pointer leaves the panel. Once the drawer closes, it hides as usual."))
+        form.addRow(self.keep_panel_open)
         self.on_panel_hide = QCheckBox(tr("Close when the panel slides out of view"))
         self.on_panel_hide.setChecked(config["closeOnPanelHide"])
         self.on_panel_hide.setToolTip(tr(
@@ -746,6 +753,7 @@ class DrawerPage(QWidget):
                 "closeScope": self.auto_close.currentData() or self.drawer["config"]["closeScope"],
                 "closeDelay": round(self.close_delay.value() * 1000),
                 "keepPanel": round(self.keep_panel.value() * 1000),
+                "keepPanelOpen": self.keep_panel_open.isChecked(),
                 "closeOnPanelClick": self.panel_click.isChecked(),
                 "openOnPanelClick": self.panel_open.isChecked(),
                 "panelClick": self.panel_kind.currentData(),
